@@ -1,4 +1,4 @@
-// The frozen screen of a running game: draw around what's wrong, say it, and it goes to the Director with what was being played.
+// The frozen screen of a preview: draw around what's wrong, say it, and it goes to the Director with what was being played.
 const $ = (q) => document.querySelector(q), cv = $('canvas'), form = $('form'), text = $('textarea'), g = cv.getContext('2d');
 const post = async (p, b = {}) => { const r = await fetch(`/api/${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), j = await r.json(); if (!r.ok) throw new Error(j.error || 'That did not work.'); return j; };
 const close = () => window.desk.done(), wrong = (t) => { $('.wrong').hidden = !t; $('.wrong').textContent = t || ''; };
@@ -42,7 +42,7 @@ async function send() {
   if (sending || !pic) return;
   if (!marks.length && !text.value.trim()) return wrong('Draw around something or write what is wrong.');
   const pick = about?.played[$('#which select')?.value || 0], project = (!shot.inside && pick?.project) || about?.project?.id;
-  if (!project) return wrong('Open your game in Director first.');
+  if (!project) return wrong('Open your project in Director first.');
   sending = true; $('.send').disabled = true;
   try {
     await post('point', { project, key: shot.inside ? null : pick?.key, inside: shot.inside, text: text.value, picture: await jpeg(cv, 0, 0, cv.width, cv.height, 2560), close: await closeUp() });
@@ -55,8 +55,8 @@ pic = await createImageBitmap(new Blob([shot.picture], { type: 'image/jpeg' }));
 const what = post('point/about').then((a) => {
   about = a; const l = $('#which'), many = new Set(a.played.map((r) => r.project)).size > 1;
   if (shot.inside) l.textContent = 'In Director'; else if (!a.played.length) l.textContent = '';
-  else if (a.played.length === 1) l.append('Playing ', Object.assign(document.createElement('b'), { textContent: a.played[0].name }));
-  else { const s = document.createElement('select'); s.append(...a.played.map((r, i) => new Option(`${r.name}${many ? `, ${r.game}` : ''}`, i))); s.onchange = () => text.focus(); l.append('Playing ', s); }
+  else if (a.played.length === 1) l.append('Previewing ', Object.assign(document.createElement('b'), { textContent: a.played[0].name }));
+  else { const s = document.createElement('select'); s.append(...a.played.map((r, i) => new Option(`${r.name}${many ? `, ${r.game}` : ''}`, i))); s.onchange = () => text.focus(); l.append('Previewing ', s); }
 }).catch((e) => wrong(e.message));
 await Promise.race([what, new Promise((r) => setTimeout(r, 250))]);
 window.desk.ready(); text.focus(); requestAnimationFrame(() => text.focus());

@@ -1,4 +1,4 @@
-// One game project: the Director, the crew, their copies of the project, pictures, and what the user sees.
+// One project: the Director, the crew, their copies of the project, pictures, and what the user sees.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,10 @@ export class Studio {
       agents: [], jobs: [], feed: [], inbox: [], media: [], plan: [], vision: '', usage: { claude: 0, codex: 0 },
     };
     this.s.name = meta.name;
+    // Preserve completed read-only reports across new jobs and dismissals.
+    for (const a of this.s.agents) {
+      if (a.workspace === 'read_only') a.reports ??= (a.jobs || []).filter((j) => j.report).length + Number(a.status === 'reported');
+    }
     this.directorToken = hub.token(this, null);
     this.turns = new Map();   // agent id -> running turn
     this.logs = new Map();
@@ -96,15 +100,18 @@ export class Studio {
     s.remote = await G.remote(this.path);
     this.sweepTemp();
     await this.fixIgnore().catch((e) => console.error('ignore rules', e));
-    // A Director from before 2.0 keeps its old instructions. It reads this with whatever comes next; nobody is woken for it.
-    if (!s.knows) { s.knows = 2; if (d.session) s.inbox.push({ from: 'studio', text: '[studio] New in the app: the user can play the game, or the work of an agent before it is merged, with one button. Use let_user_play for that and never give them terminal commands or addresses to type. set_commands now also takes a folder, for a browser game that is just files. Agents say how their own work is played with ready_to_play; for people who finished before this, say it yourself in let_user_play. While playing, the user can press a key, draw around a problem and send it to you; you hear exactly what they were playing.' }); }
+    // Resumed CLI sessions can still have the original game-specific instructions.
+    if ((s.knows || 0) < 3) {
+      s.knows = 3;
+      if (d.session) s.inbox.push({ from: 'studio', text: '[studio] Director now supports any kind of project. Keep the current brief and workflow. Match the crew, deliverables and checks to the goal. Only use concept art for visual decisions and playtesting for games. Use set_commands and let_user_play for runnable previews. Agents can use ready_to_play for their own previews. For other files, tell the user where to find them under Project folder.' });
+    }
     this.changed();
   }
   async fixIgnore() {
     await G.locked(this.path, async () => {
       if (await G.branch(this.path) !== this.s.branch || !await G.fixIgnore(this.path)) return;
-      await commitOnly(this, ['.gitignore'], 'Stop ignoring game folders named build, temp, logs or saved');
-      this.news('Folders inside the game named build, temp, logs or saved are no longer left out');
+      await commitOnly(this, ['.gitignore'], 'Stop ignoring project folders named build, temp, logs or saved');
+      this.news('Folders inside the project named build, temp, logs or saved are no longer left out');
     });
   }
 
@@ -117,8 +124,8 @@ export class Studio {
   }
 
   begin(idea) {
-    const facts = idea ? `The user described the game like this:\n\n${idea}` : 'The user has not said anything about the game yet.';
-    this.tell(`[studio] This project was just opened in the app. ${facts}\n\nLook at what is already in the folder. Then write the user a greeting of one or two sentences, with what you found if the project isn't empty, and after that ask the first questions about their vision with ask_user.`);
+    const facts = idea ? `The user described their project like this:\n\n${idea}` : 'The user has not said anything about their project yet.';
+    this.tell(`[studio] This project was just opened in the app. ${facts}\n\nLook at what is already in the folder. Then write the user a greeting of one or two sentences, with what you found if the project isn't empty, and after that use ask_user for the first questions about their goal, intended audience or deliverable. Follow the user’s brief and what you find in the project.`);
   }
 
   async close() {
@@ -131,7 +138,7 @@ export class Studio {
   // -------------------------------------------------------------- the Director
 
   tell(text, extra = {}) { this.s.inbox.push({ from: 'studio', text, ...extra }); this.save(); this.wake(); }
-  // about and note come with a picture the user marked while they were playing: what they had open.
+  // about and note come with a picture the user marked with the preview they had open.
   // Whatever the user says or answers also means: if someone waits for a limit, see whether it is still there.
   goOn() { for (const e of Object.keys(ENGINES)) if (this.hub.limitedUntil(e)) this.hub.recheck(e, true).catch((x) => console.error('limit', x)); }
   say(text, images = [], { about, note, extra = [] } = {}) {
@@ -144,8 +151,8 @@ export class Studio {
   }
   point({ key, inside, text, picture, close }) {
     const r = !inside && this.preview.runs.get(key), one = (x) => { const who = (id) => id && this.s.agents.find((y) => y.id === id), a = who(x.agent), by = !a && who(x.from); return `${x.name}: ${a ? `the unmerged work of ${a.name} (${a.role}), in ${x.dir}${BUSY.includes(a.status) ? ', who is changing it right now' : ''}` : `the main version, in ${x.dir}${by ? `, started from the card of ${by.name} (${by.role})` : ''}`}${x.version ? `, at commit ${x.version}` : ''}${x.url ? `, opened at ${x.url}` : ''}`; };
-    const what = inside ? 'They pointed at Director\'s own window, not at a game.' : !r ? 'Nothing was started from Director, so find out from the picture what they were playing.' : `They were playing ${one(r)}`;
-    this.say(text, [picture], { about: inside ? 'In Director' : r ? `Playing ${r.name[0].toLowerCase() === r.name[0] ? r.name : r.name.replace(/^The game/, 'the game')}` : 'Playing', extra: close ? [close] : [], note: `[studio] The user marked this in the running game with Director's own pointing key. Their marks are the red lines in the picture${close ? '; the second picture is the marked part, larger' : ''}.\n${what}\nLook at the pictures first. Then give it to whoever made that version, with the path of the picture, what is wrong and where.` });
+    const what = inside ? 'They pointed at Director\'s own window, outside the preview.' : !r ? 'Nothing was started from Director, so use the picture to identify what was open.' : `They were previewing ${one(r)}`;
+    this.say(text, [picture], { about: inside ? 'In Director' : r ? `Previewing ${r.name}` : 'Previewing', extra: close ? [close] : [], note: `[studio] The user marked this with Director's own pointing key. Their marks are the red lines in the picture${close ? '; the second picture is the marked part, larger' : ''}.\n${what}\nLook at the pictures first. Then give it to whoever made that version, with the path of the picture, what is wrong and where.` });
   }
   wake(delay = 1200) {
     if (this.closed) return;
@@ -292,7 +299,7 @@ export class Studio {
   // ---- the cloud. Same crew, but the work happens on Anthropic's computers; see cloud.js.
   cloudReady() { return !!(this.s.cloud?.on && !this.s.cloud.problem && this.hub.store.cloud[this.id] && onGitHub(this.s.remote) && !this.hub.settings.apiKeys); }
   whyNotCloud(a) {
-    if (!this.cloudReady()) return this.s.cloud?.problem || 'the cloud is not set up for this game';
+    if (!this.cloudReady()) return this.s.cloud?.problem || 'the cloud is not set up for this project';
     if (a.engine !== 'claude') return 'only Claude agents can run there';
     if (a.tools?.length) return 'outside tools only work on this computer';
     if (a.workspace === 'main_folder') return 'the main folder is on this computer';
@@ -333,7 +340,7 @@ export class Studio {
   // Why a queued agent can't start yet, in words the user can read. null = it can.
   blocker(a) {
     if (this.s.paused) return 'Paused';
-    if (this.merging.has(a.id)) return 'Earlier work is going into the game';
+    if (this.merging.has(a.id)) return 'Earlier work is going into the project';
     const until = this.hub.limitedUntil(a.engine);
     if (until) return `${ENGINES[a.engine].label} limit until ${new Date(until).toLocaleString([], { ...(new Date(until).toDateString() === new Date().toDateString() ? {} : { weekday: 'short' }), hour: '2-digit', minute: '2-digit' })}`;
     const wait = a.after.map((id) => this.s.agents.find((x) => x.id === id)).filter((x) => x && !['merged', 'reported', 'dismissed'].includes(x.status));
@@ -369,7 +376,7 @@ export class Studio {
     return true;
   }
 
-  // Brings the latest game into an agent's copy, then puts back undone work they are to repair.
+  // Brings the latest project version into an agent's copy, then puts back undone work they are to repair.
   // Remembers what clashed: a.conflicts have markers for the agent to fix, a.clashes need choose_version.
   async update(a) {
     let c = await G.catchUp(a.dir, this.s.branch);
@@ -387,9 +394,9 @@ export class Studio {
   conflictNotes(a, c) {
     const out = [];
     if (c.ok) return out;
-    if (a.conflicts?.length) out.push(`The game moved on while you were away. Your copy now has the latest version, but these files changed in both places and contain conflict markers (<<<<<<<, =======, >>>>>>>). Fix them first, keeping both intentions, and remove every marker: ${a.conflicts.join(', ')}`);
-    if (a.clashes?.length) out.push(`These files also changed in both places and can't be mixed line by line: ${a.clashes.map((x) => x.file).join(', ')}. The game's version is in ${this.path}. The Director chooses which one stays. Unless your job says otherwise, leave them as they are and say in your report what is special about yours.`);
-    if (c.error) out.push(`The latest version of the game could not be brought into your copy, so it may be out of date. Say so in your report. Git said: ${c.error}`);
+    if (a.conflicts?.length) out.push(`The project moved on while you were away. Your copy now has the latest version, but these files changed in both places and contain conflict markers (<<<<<<<, =======, >>>>>>>). Fix them first, keeping both intentions, and remove every marker: ${a.conflicts.join(', ')}`);
+    if (a.clashes?.length) out.push(`These files also changed in both places and can't be mixed line by line: ${a.clashes.map((x) => x.file).join(', ')}. The project's version is in ${this.path}. The Director chooses which one stays. Unless your job says otherwise, leave them as they are and say in your report what is special about yours.`);
+    if (c.error) out.push(`The latest version of the project could not be brought into your copy, so it may be out of date. Say so in your report. Git said: ${c.error}`);
     return out;
   }
 
@@ -415,7 +422,7 @@ export class Studio {
     if (this.closed) return;
     if (cloud && a.workspace === 'own_copy' && a.turns > 0) await this.fromCloud(a);
     const notes = a.notes.splice(0);
-    // Also for a copy that was just made again: its branch may be far behind the game.
+    // Also for a copy that was just made again: its branch may be far behind the project.
     if (a.workspace === 'own_copy' && !a.resume && (a.turns > 0 || a.after.length)) {
       const c = await G.locked(this.path, async () => {
         if (!(await G.conflictFiles(a.dir)).length) await G.commitAll(a.dir, `${cap(a.role)}: unfinished\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`);
@@ -474,13 +481,13 @@ export class Studio {
     const { hub } = this, task = hub.store.cloud[this.id], tester = a.workspace === 'read_only';
     let text = '', undo = () => {};
     if (!attach) {
-      if (!task || !onGitHub(this.s.remote)) { this.leaveCloud(a, 'the cloud is not set up for this game', notes); return this.tick(); }
+      if (!task || !onGitHub(this.s.remote)) { this.leaveCloud(a, 'the cloud is not set up for this project', notes); return this.tick(); }
       a.now = 'Sending the project to the cloud'; this.agentChanged(a);
       const inside = a.inside && this.s.agents.find((x) => x.id === a.inside);
       if (tester) { await G.pushLane(this.path, inside ? inside.branch : this.s.branch, a.branch); a.cloud.last = (await G.git(this.path, ['rev-parse', inside ? inside.branch : this.s.branch])).out.trim(); }
       else {
         // Conflict markers travel too: fixing them is part of the job. saveWork checks that they are gone.
-        await G.locked(a.dir, () => G.commitAll(a.dir, `Bring in the latest game\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`));
+        await G.locked(a.dir, () => G.commitAll(a.dir, `Bring in the latest project version\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`));
         const r = await G.push(a.dir, a.branch); if (!r.ok) throw new Error(`GitHub didn't take ${a.name}'s branch, which the cloud needs: ${r.error}`);
         a.cloud.last = await G.head(a.dir);
       }
@@ -489,7 +496,7 @@ export class Studio {
       const c = this.s.commands, first = !a.session, job = a.unsent ? newJob({ brief: a.brief, vision: this.s.vision }) : null, end = handIn(a.branch, a.cloud.turn);
       const others = this.s.agents.filter((x) => x !== a && BUSY.includes(x.status) && x.workspace !== 'read_only').map((x) => `  - ${x.name}: ${x.role}`).join('\n');
       const role = first && cloudRole({ agent: a, project: { name: this.s.name }, branch: a.branch, main: this.s.branch, tester, team: others, pictures: PICTURES, handIn: end,
-        commands: [['setup', 'Prepare a fresh copy'], ['run', 'Start the game'], ['check', 'Test the game']].filter(([k]) => c[k]).map(([k, t]) => `- ${t}: ${c[k]}`).join('\n') });
+        commands: [['setup', 'Prepare a fresh copy'], ['run', 'Start the project'], ['check', 'Test the project']].filter(([k]) => c[k]).map(([k, t]) => `- ${t}: ${c[k]}`).join('\n') });
       const say = first ? crewJob({ brief: a.brief, notes: this.startNotes(a, notes) }) : [job, ...notes].filter(Boolean).join('\n\n') || CONTINUE;
       text = first ? `${role}\n\n${say}` : `First get the latest version: ${tester ? `git fetch origin ${a.branch} && git checkout -B ${a.branch} origin/${a.branch}` : `commit what you have, then git pull --no-rebase origin ${a.branch}`}\n\n${say}\n\n${end}`;
       const was = { unsent: a.unsent, half: a.half };
@@ -622,13 +629,14 @@ export class Studio {
     const inside = a.inside && this.s.agents.find((x) => x.id === a.inside);
     if (a.workspace === 'read_only') {
       a.status = 'reported';
+      a.reports = (a.reports || 0) + 1;
       this.news(`${a.name} finished ${inside ? `checking ${inside.name}'s work` : 'looking'}`, { agent: a.id, type: 'done' });
       this.tell(`[studio] ${a.name} (${a.role}) reports${inside ? ` on ${inside.name}'s unmerged work` : ''}:\n\n${r.text}`);
     } else {
       const n = a.changes?.files.length || 0;
       a.status = a.workspace === 'main_folder' ? 'merged' : 'delivered';
       this.news(`${a.name} finished`, { agent: a.id, type: 'done' });
-      this.tell(`[studio] ${a.name} (${a.role}) finished and reports:\n\n${r.text}\n\n(${n ? `${n} file${n > 1 ? 's' : ''} changed, +${a.changes.added} -${a.changes.removed}` : 'No files changed'}. ${a.workspace === 'main_folder' ? 'This was done in the main folder, so it is already in the game.' : 'Not in the game yet: check it, then merge_work or send notes.'}${saved})`);
+      this.tell(`[studio] ${a.name} (${a.role}) finished and reports:\n\n${r.text}\n\n(${n ? `${n} file${n > 1 ? 's' : ''} changed, +${a.changes.added} -${a.changes.removed}` : 'No files changed'}. ${a.workspace === 'main_folder' ? 'This was done in the main folder, so it is already in the project.' : 'Not in the project yet: check it, then merge_work or send notes.'}${saved})`);
     }
     this.agentChanged(a);
   }
@@ -671,7 +679,7 @@ export class Studio {
       // The last one undone comes back first, as with any pile.
       a.restore = [...a.undone].reverse(); a.undone = [];
     }
-    // Someone whose work is in the game or reported has nothing left to correct, so what comes next is a new job.
+    // Someone whose work is in the project or reported has nothing left to correct, so what comes next is a new job.
     if (isJob ?? ['merged', 'reported'].includes(a.status)) {
       a.next ||= []; a.next[interrupt ? 'unshift' : 'push']({ brief: message, role: role?.trim() ? cap(role.trim().slice(0, 80)) : null });
       if (!BUSY.includes(a.status) && !a.resume && !a.unsent) this.startJob(a);
@@ -694,7 +702,7 @@ export class Studio {
   }
 
   clashText(a) {
-    return `${a.name} and the game both changed ${a.clashes.map((x) => x.file).join(', ')}, and such files can't be mixed. Compare the game's version (in ${this.path}) with ${a.name}'s (in ${a.dir}), then decide each one with choose_version. If both hold something the player needs, have an agent build one that has it all first.`;
+    return `${a.name} and the project both changed ${a.clashes.map((x) => x.file).join(', ')}, and such files can't be mixed. Compare the project's version (in ${this.path}) with ${a.name}'s (in ${a.dir}), then decide each one with choose_version. If both hold something the user needs, have an agent build one that has it all first.`;
   }
 
   async chooseVersion(name, file, keep) {
@@ -706,10 +714,10 @@ export class Studio {
       await G.chooseVersion(a.dir, c, keep === 'game' ? this.s.branch : null);
       a.clashes = a.clashes.filter((x) => x !== c);
       // Files with markers in them are still the agent's to finish; until then nothing is committed.
-      if (!a.clashes.length && !a.unresolved) await G.commitAll(a.dir, `${cap(a.role)}: bring in the latest game\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`);
+      if (!a.clashes.length && !a.unresolved) await G.commitAll(a.dir, `${cap(a.role)}: bring in the latest project version\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`);
       this.agentChanged(a);
       const next = a.clashes.length ? `Still to choose: ${a.clashes.map((x) => x.file).join(', ')}.` : a.unresolved ? `${a.name} still has to fix ${a.conflicts.join(', ')}.` : 'You can merge now.';
-      return `${keep === 'game' ? "The game's" : `${a.name}'s`} version of ${want} stays. ${next}`;
+      return `${keep === 'game' ? "The project's" : `${a.name}'s`} version of ${want} stays. ${next}`;
     });
   }
 
@@ -718,7 +726,7 @@ export class Studio {
   mergeWork(name, summary, despite) {
     const a = this.find(name);
     if (a.workspace !== 'own_copy') throw new Error(`${a.name} did not work in a separate copy, so there is nothing to merge.`);
-    if (this.merging.has(a.id)) throw new Error(`${a.name}'s work is already on its way into the game.`);
+    if (this.merging.has(a.id)) throw new Error(`${a.name}'s work is already on its way into the project.`);
     this.mergeable(a); this.merging.add(a.id);
     return new Promise((ok, no) => {
       const end = (f) => (v) => { this.merging.delete(a.id); this.agentChanged(a); f(v); setTimeout(() => this.tick(), 0); };
@@ -788,7 +796,7 @@ export class Studio {
     if (a.status !== 'queued') a.status = 'merged'; // someone who already has a next job keeps it
     this.news(summary, { agent: a.id, type: 'merged', sha });
     this.agentChanged(a); this.pushSoon(); this.emit('history', null); this.tidy().catch(() => {});
-    return `Merged. ${a.name}'s work is in the game now (${sha.slice(0, 7)}).`;
+    return `Merged. ${a.name}'s work is in the project now (${sha.slice(0, 7)}).`;
   }
   mergeable(a) {
     if (a.status === 'dismissed') throw new Error(`${a.name} was dismissed.`);
@@ -809,38 +817,38 @@ export class Studio {
       if (!base) { if (a.status !== 'queued') a.status = 'merged'; this.agentChanged(a); return `${a.name} has nothing new to merge.`; }
       const bad = await this.checkCopy(a, until);
       if (this.closed) throw new Error('Director is closing. Nothing was merged.');
-      if (bad && !despite) throw new Error(`Not merged; the main version is untouched. With ${a.name}'s work in it, the game fails its check (${this.s.commands.check}):\n${bad}\n\nSend ${a.name} back with this. If the check command itself is wrong, correct it with set_commands.`);
+      if (bad && !despite) throw new Error(`Not merged; the main version is untouched. With ${a.name}'s work in it, the project fails its check (${this.s.commands.check}):\n${bad}\n\nSend ${a.name} back with this. If the check command itself is wrong, correct it with set_commands.`);
       const done = await G.locked(this.path, async () => {
-        if (await G.head(this.path) !== base) return null; // the game changed during the check
+        if (await G.head(this.path) !== base) return null; // the project changed during the check
         this.mergeable(a);
         const stat = await G.diffStat(this.path, this.s.branch, a.branch);
         const r = await G.merge(this.path, a.branch, this.mergeMessage(a, summary, bad ? `\nMerged although the check failed: ${despite}` : ''));
         if (!r.ok) throw new Error(`Not merged; the main version is untouched. Git said: ${r.blocked || `it clashes in ${r.conflicts.join(', ')}`}\nIf files in the main folder have unsaved changes, save_main_folder keeps them as their own step. They may be the user's own edits.`);
         return { ...r, stat };
       });
-      if (!done) { if (round >= 4) throw new Error('Not merged: the game kept changing while it was being checked. Try again.'); continue; }
+      if (!done) { if (round >= 4) throw new Error('Not merged: the project kept changing while it was being checked. Try again.'); continue; }
       const said = this.merged(a, summary, done);
-      if (bad) this.news(`The game's own check fails with this change. The Director merged it anyway: ${despite.slice(0, 200)}`);
+      if (bad) this.news(`The project's own check fails with this change. The Director merged it anyway: ${despite.slice(0, 200)}`);
       const big = await G.bigFiles(a.dir).catch(() => []);
       return `${said}${this.s.commands.check ? bad ? ' The check fails, so have it repaired next.' : ' The check passed.' : ' It was not checked, because there is no check command yet. Set one with set_commands.'}${big.length ? ` Left out because they are over 95 MB: ${big.join(', ')}.` : ''}`;
     }
   }
 
-  // Puts the latest game into the agent's copy. Returns the game's version it was combined with, or null if there is nothing to merge.
+  // Puts the latest project version into the agent's copy. Returns the project's version it was combined with, or null if there is nothing to merge.
   async combine(a) {
     const on = await G.branch(this.path);
     if (on !== this.s.branch) throw new Error(`The main folder is on the branch "${on}", but this project works on "${this.s.branch}". The user may have switched it. Ask them before going on.`);
     if (fs.existsSync(a.dir)) await G.commitAll(a.dir, `${cap(a.role)}\n\nAgent: ${a.name} (${ENGINES[a.engine].label})`);
     const left = await G.unmerged(this.path, a.branch, this.s.branch);
-    if (left === null) throw new Error(`Not merged; the main version is untouched. Git could not compare ${a.name}'s work with the game. The work is safe on the branch ${a.branch}. Try again.`);
+    if (left === null) throw new Error(`Not merged; the main version is untouched. Git could not compare ${a.name}'s work with the project. The work is safe on the branch ${a.branch}. Try again.`);
     if (!left) return null;
     if (!fs.existsSync(a.dir)) { await G.addExisting(this.path, a.dir, a.branch); if (this.s.commands.setup) await runShell(this.s.commands.setup, { cwd: a.dir, timeout: CHECK_TIME }); }
     const c = await this.update(a);
     if (c.ok) return G.head(this.path);
     this.agentChanged(a);
-    if (a.conflicts?.length) throw new Error(`Not merged: ${a.name}'s work and the current game changed the same places in ${a.conflicts.join(', ')}. The main version is untouched. ${a.name}'s copy now has both versions with conflict markers in those files. Use message_agent to have ${a.name} resolve them (say which intention matters), then merge again.${a.clashes.length ? ` ${this.clashText(a)}` : ''}`);
+    if (a.conflicts?.length) throw new Error(`Not merged: ${a.name}'s work and the current project changed the same places in ${a.conflicts.join(', ')}. The main version is untouched. ${a.name}'s copy now has both versions with conflict markers in those files. Use message_agent to have ${a.name} resolve them (say which intention matters), then merge again.${a.clashes.length ? ` ${this.clashText(a)}` : ''}`);
     if (a.clashes?.length) throw new Error(`Not merged; the main version is untouched. ${this.clashText(a)}`);
-    throw new Error(`Not merged; the main version is untouched. The latest game could not be brought into ${a.name}'s copy. Git said: ${c.error || 'an earlier merge there is not finished'}`);
+    throw new Error(`Not merged; the main version is untouched. The latest project version could not be brought into ${a.name}'s copy. Git said: ${c.error || 'an earlier merge there is not finished'}`);
   }
 
   // Runs the project's check on the combined version. Returns what went wrong, or null.
@@ -854,7 +862,7 @@ export class Studio {
     const go = (cmd) => this.shell(cmd, { cwd: dir, timeout: Math.max(1000, until - Date.now()) });
     if (fresh && setup) await go(setup);
     let r = await go(check);
-    // The game may need something new since this copy was prepared.
+    // The project may need something new since this copy was prepared.
     if (r.code !== 0 && setup && !fresh && until - Date.now() > 60000 && (await go(setup)).code === 0) r = await go(check);
     return r.code === 0 ? null : r.out.trim().slice(-4000) || `It ended with code ${r.code}.`;
   }
@@ -868,7 +876,7 @@ export class Studio {
 
   async dismiss(name) {
     const a = this.find(name);
-    if (this.merging.has(a.id)) throw new Error(`${a.name}'s work is going into the game right now. Try again after that.`);
+    if (this.merging.has(a.id)) throw new Error(`${a.name}'s work is going into the project right now. Try again after that.`);
     this.stopCloud(a);
     if (this.turns.has(a.id)) this.turns.get(a.id).stop();
     if (a.where === 'cloud' && a.workspace === 'own_copy' && a.turns && fs.existsSync(a.dir)) await this.fromCloud(a).catch((e) => this.log(a, 'error', e.message));
@@ -886,7 +894,7 @@ export class Studio {
         left = await G.unmerged(this.path, a.branch, this.s.branch);
         this.preview.stop(a.id);
         if (!kept) await G.removeWorktree(this.path, a.dir);
-        // Only when git says for certain that everything is in the game.
+        // Only when git says for certain that everything is in the project.
         if (left === 0 && !kept) await G.git(this.path, ['branch', '-D', a.branch], { check: false });
       });
     }
@@ -894,7 +902,7 @@ export class Studio {
     if (a.where === 'cloud' && a.turns && left === 0 && !kept) G.dropRemote(this.path, a.branch).catch(() => {});
     this.news(`${a.name} left the crew`, { agent: a.id, type: 'left' });
     this.agentChanged(a); this.tick(); this.cleanTemp(a);
-    return `${a.name} left.${left === null ? ` Git could not tell whether all their work is in the game, so it is kept on the branch ${a.branch}.` : left ? ` Their unmerged work is kept on the branch ${a.branch}.` : ''}${kept ? ` Their folder ${a.dir} was not removed, because ${kept}` : ''}`;
+    return `${a.name} left.${left === null ? ` Git could not tell whether all their work is in the project, so it is kept on the branch ${a.branch}.` : left ? ` Their unmerged work is kept on the branch ${a.branch}.` : ''}${kept ? ` Their folder ${a.dir} was not removed, because ${kept}` : ''}`;
   }
 
   // Tests get a temp folder that lasts as long as they do.
@@ -1084,9 +1092,9 @@ export function mediaKind(ext) {
 }
 
 const DOING = {
-  recruit: 'Recruiting', message_agent: 'Giving notes', review_work: 'Checking work', merge_work: 'Checking work and putting it into the game', choose_version: 'Choosing between two versions', make_images: 'Ordering pictures',
-  show_user: 'Preparing something to show you', ask_user: 'Writing you a question', update_vision: 'Updating the vision', update_plan: 'Updating the plan', look_at_game: 'Looking at the game',
-  run_check: 'Testing the game', team_status: 'Checking on the crew', read_report: 'Reading a report', save_to_project: 'Saving art into the project', project_history: 'Looking at the history',
+  recruit: 'Recruiting', message_agent: 'Giving notes', review_work: 'Checking work', merge_work: 'Checking work and putting it into the project', choose_version: 'Choosing between two versions', make_images: 'Ordering pictures',
+  show_user: 'Preparing something to show you', ask_user: 'Writing you a question', update_vision: 'Updating the vision', update_plan: 'Updating the plan', look_at_game: 'Inspecting the preview',
+  run_check: 'Testing the project', team_status: 'Checking on the crew', read_report: 'Reading a report', save_to_project: 'Saving a project file', project_history: 'Looking at the history',
 };
 function directorDoing(e) { const m = /^mcp__studio__(.+)$/.exec(e.name); return m ? DOING[m[1]] || 'Managing' : e.label; }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);

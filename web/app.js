@@ -1,11 +1,12 @@
 import { html, render, useState, useEffect, useRef, useMemo, useLayoutEffect } from '/vendor/preact-htm.js';
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/purify.js';
-import { startBackdrop } from '/backdrop.js';
+import { Hall } from '/hall.js';
+import { REWARDS, crewProgress, mission, station } from '/progress.js';
 
 // ---------------------------------------------------------------- talking to the app
 
-const S = { common: null, project: null, tab: 'crew', agent: null, logs: {}, light: null, dialog: null, toast: null, narrow: 'talk', offline: false, drafts: {}, signin: null };
+const S = { common: null, project: null, tab: 'hall', agent: null, logs: {}, light: null, dialog: null, toast: null, narrow: 'talk', offline: false, drafts: {}, signin: null };
 let draw = () => {};
 const set = (o) => { Object.assign(S, o); draw(); };
 
@@ -51,7 +52,7 @@ function alertUser(f) {
 }
 const askNotify = () => PHONE ? null : (() => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); })();
 
-const openProject = tryIt(async (id) => { set({ project: await api('project/open', { project: id }), agent: null, logs: {}, dialog: null, narrow: 'talk' }); try { localStorage.setItem('last', id); } catch {} });
+const openProject = tryIt(async (id) => { set({ project: await api('project/open', { project: id }), agent: null, logs: {}, dialog: null, narrow: 'talk', tab: 'hall' }); try { localStorage.setItem('last', id); } catch {} });
 
 // ---------------------------------------------------------------- small pieces
 
@@ -159,9 +160,9 @@ function ToolRequest({ c }) {
 // Something to try. The button starts it; nobody has to type a command.
 function PlayCard({ c }) {
   const [busy, setBusy] = useState(false), go = async () => { setBusy(true); try { await play({ card: c.id }); } finally { setBusy(false); } };
-  return html`<div class="paper tryit"><div class="line"><h3>${c.title}</h3>${!PHONE && html`<button class="btn main" disabled=${busy} onClick=${go}>${busy ? 'Starting' : 'Play'}</button>`}</div>
+  return html`<div class="paper tryit"><div class="line"><h3>${c.title}</h3>${!PHONE && html`<button class="btn main" disabled=${busy} onClick=${go}>${busy ? 'Starting' : 'Preview'}</button>`}</div>
     ${c.message && html`<${Md} text=${c.message} />`}${c.way.command && html`<p class="hint cmd">Starts: ${c.way.command}</p>`}
-    <p class="hint">${[c.how && `${c.how.replace(/\.$/, '')}.`, PHONE ? 'You can play this on the computer.' : S.point && `Press ${S.point} in the game to show the Director what's wrong.`].filter(Boolean).join(' ')}</p></div>`;
+    <p class="hint">${[c.how && `${c.how.replace(/\.$/, '')}.`, PHONE ? 'Preview this on your computer.' : S.point && `Press ${S.point} in the preview to show the Director what's wrong.`].filter(Boolean).join(' ')}</p></div>`;
 }
 
 function Answered({ c }) {
@@ -186,7 +187,7 @@ function Item({ f }) {
   if (f.kind === 'problem') return html`<div class="trouble"><div>${f.text}</div>${f.action && html`<div class="row">${ACTIONS[f.action]?.(f)}</div>`}</div>`;
   if (f.kind === 'news') {
     const a = f.agent && S.project.agents.find((x) => x.id === f.agent);
-    const text = f.type === 'update' && a ? `${a.name}: ${f.text}` : f.type === 'merged' ? `Now in the game: ${f.text}` : f.text;
+    const text = f.type === 'update' && a ? `${a.name}: ${f.text}` : f.type === 'merged' ? `Merged into the project · ${f.text}` : f.text;
     return html`<div class=${`news ${f.type || ''}`}><i style=${a ? `background:var(--p${a.color})` : ''}></i>${a ? html`<button onClick=${() => pickAgent(a.id)}>${text}</button>` : f.job ? html`<button onClick=${() => set({ tab: 'art', narrow: 'side' })}>${text}</button>` : text}</div>`;
   }
   return null;
@@ -254,7 +255,7 @@ function Write() {
   const id = S.project.id, d = S.drafts[`w${id}`] ||= { text: '', pics: [] };
   const [drop, setDrop] = useState(false); const area = useRef(), file = useRef();
   useEffect(() => { const a = area.current; if (!a) return; a.style.height = 'auto'; a.style.height = `${Math.min(a.scrollHeight, 260)}px`; }, [d.text]);
-  const take = async (files) => { for (const f of files) if (/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) { const data = await new Promise((r) => { const x = new FileReader(); x.onload = () => r(x.result); x.readAsDataURL(f); }); d.pics.push({ name: f.name, data }); } else toast(`${f.name} isn't a picture. For other files, put them in the game's folder and tell the Director.`); draw(); };
+  const take = async (files) => { for (const f of files) if (/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) { const data = await new Promise((r) => { const x = new FileReader(); x.onload = () => r(x.result); x.readAsDataURL(f); }); d.pics.push({ name: f.name, data }); } else toast(`${f.name} isn't a picture. For other files, put them in the project folder and tell the Director.`); draw(); };
   const send = tryIt(async () => { if (!d.text.trim() && !d.pics.length) return; const m = { text: d.text, images: d.pics }; S.drafts[`w${id}`] = { text: '', pics: [] }; draw(); try { await P('say', m); } catch (e) { S.drafts[`w${id}`] = { text: m.text, pics: m.images }; draw(); throw e; } });
   return html`<div class="write"><div class=${`box ${drop ? 'drop' : ''}`} onDragOver=${(e) => { e.preventDefault(); setDrop(true); }} onDragLeave=${() => setDrop(false)} onDrop=${(e) => { e.preventDefault(); setDrop(false); take(e.dataTransfer.files); }}>
     ${d.pics.length > 0 && html`<div class="pics">${d.pics.map((x, i) => html`<span><img src=${x.data} alt=${x.name} /><button aria-label="Remove picture" onClick=${() => { d.pics.splice(i, 1); draw(); }}>×</button></span>`)}</div>`}
@@ -266,17 +267,70 @@ function Write() {
 
 // ---------------------------------------------------------------- crew
 
-const pickAgent = tryIt(async (id) => { set({ tab: 'crew', agent: S.agent === id && S.tab === 'crew' && S.narrow !== 'talk' ? null : id, narrow: 'side' }); if (S.agent && !S.logs[id]) { S.logs[id] = { log: [] }; S.logs[id] = await P('agent/log', { agent: id }); draw(); } });
+const pickAgent = tryIt(async (id) => { set({ tab: 'crew', agent: S.agent === id && S.tab === 'crew' && (S.narrow !== 'talk' || matchMedia('(min-width: 901px)').matches) ? null : id, narrow: 'side' }); if (S.agent && !S.logs[id]) { S.logs[id] = { log: [] }; S.logs[id] = await P('agent/log', { agent: id }); draw(); } });
+
+function Headquarters() {
+  const p = S.project;
+  const talk = () => {
+    set({ narrow: 'talk' });
+    requestAnimationFrame(() => document.querySelector('.write textarea')?.focus());
+  };
+  const brief = (a) => {
+    const draft = S.drafts['w' + p.id] ||= { text: '', pics: [] };
+    draft.text += (draft.text ? '\n' : '') + (a ? 'Please assign ' + a.name + ' the following task: ' : 'Please recruit an agent for this task: ');
+    talk();
+  };
+  return html`<${Hall} project=${p} offline=${S.offline} inspect=${pickAgent} talk=${talk} brief=${brief}
+    plan=${() => set({ tab: 'plan', narrow: 'side' })} crew=${() => set({ tab: 'crew', agent: null, narrow: 'side' })} />`;
+}
 
 function Crew() {
-  const p = S.project; const [, beat] = useState(0);
-  useEffect(() => { const t = setInterval(() => beat((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const p = S.project;
   const g = (...st) => p.agents.filter((a) => st.includes(a.status));
-  const groups = [['Working', g('working', 'preparing')], ['For the Director to check', g('delivered', 'failed', 'stopped')], ['Up next', g('queued')], ['Finished', g('merged', 'reported').reverse()]];
+  const groups = [['On assignment', g('working', 'preparing')], ['Needs attention', g('failed', 'stopped')], ['For the Director to check', g('delivered')], ['Up next', g('queued')], ['Finished', g('merged', 'reported').reverse()]].filter(([, l]) => l.length);
   const a = p.agents.find((x) => x.id === S.agent);
-  if (!p.agents.some((x) => x.status !== 'dismissed')) return html`<div class="none"><h2>Nobody is hired yet</h2><p>The Director brings people in once there is something to build. You'll see each of them here, what they're doing, and what they made.</p></div>`;
-  return html`<div class="board">${groups.filter(([, l]) => l.length).map(([name, l], i) => html`<section class=${name === 'Finished' ? 'small' : ''}><h3>${name} <span>${l.length}</span></h3><div class="hand">${l.map((x) => html`<div class="slot" key=${x.id}><${Strip} a=${x} thin=${name === 'Finished'} />${['delivered', 'merged'].includes(x.status) && x.playable && !PHONE && html`<${PlayIt} a=${x} small />`}</div>`)}</div></section>`)}</div>
-    ${a ? html`<${Agent} a=${a} key=${a.id} />` : html`<${Wire} />`}`;
+  return html`<${CrewHeader} p=${p} />
+    ${!groups.length && html`<div class="crew-empty"><h2>${p.agents.length ? 'No agents on duty' : 'Your crew starts here'}</h2>
+      <p>The Director assigns a crew for your brief. Select an agent to see their live steps, assignment, report and changes.</p></div>`}
+    <div class="board">${groups.map(([name, l]) => html`<section key=${name} class=${name === 'Finished' ? 'small' : ''}>
+      <h3>${name} <span>${l.length}</span></h3>
+      <div class="hand">${l.map((x) => html`<div class="slot" key=${x.id}>
+        <${Strip} a=${x} thin=${name === 'Finished'} />
+        ${['delivered', 'merged'].includes(x.status) && x.playable && !PHONE && html`<${PlayIt} a=${x} small />`}
+      </div>`)}</div>
+    </section>`)}</div>
+    ${a ? html`<${Agent} a=${a} key=${a.id} />` : groups.length > 0 && html`<${Wire} />`}`;
+}
+
+function CrewHeader({ p }) {
+  const { xp, level, progress, merges, reports } = crewProgress(p.agents);
+  const target = mission(p.plan);
+  const waiting = p.feed.some((f) => f.kind === 'ask' && f.status === 'open');
+  const status = S.offline ? 'Offline' : p.paused ? 'Paused' : p.director.busy ? p.director.now || 'Thinking'
+    : waiting ? 'Waiting for your answer' : p.director.limitedUntil ? 'Waiting for quota' : 'Standing by';
+  return html`<div class="crew-hub">
+    <div class="control">
+      <div class="overview"><strong>Director</strong><small title=${status}>${status}</small></div>
+      <details class="rewards">
+        <summary aria-label="Crew level and XP rules">
+          <span key=${level} class="rank">LV ${level}</span>
+          <span class="xp-info"><b>${xp} XP</b><span class="xp-track"><i style=${'width:' + progress / REWARDS.level * 100 + '%'}></i></span></span>
+        </summary>
+        <div class="rules">
+          <b>Crew level ${level}</b>
+          <span>${merges} merged changes × ${REWARDS.merge} XP</span>
+          <span>${reports} read-only reports × ${REWARDS.report} XP</span>
+          <strong>${REWARDS.level - progress} XP to level ${level + 1}</strong>
+          <span>${level >= 2 ? 'Crystal gate unlocked' : 'Level 2 unlocks the crystal gate'}</span>
+        </div>
+      </details>
+    </div>
+    <button class="mission" onClick=${() => set({ tab: 'plan', narrow: 'side' })}>
+      <span class="mission-label">${target?.complete ? 'Complete' : 'Mission'}</span>
+      <span class="goal">${target?.title || 'Waiting for the first milestone'}</span>
+      ${target?.total > 0 && html`<span class="tally">${target.done}/${target.total} tasks</span>`}<span aria-hidden="true">→</span>
+    </button>
+  </div>`;
 }
 
 const brief = (t) => { t = t.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > 200 ? `${t.slice(0, 199)}…` : t; };
@@ -288,14 +342,22 @@ function Wire() {
   return html`<div class="log" style="margin-top:20px">${l.map((x) => { const a = p.agents.find((y) => y.id === x.agent); return a && html`<div class=${`l-${x.type}`} key=${x.ts + x.agent}><time>${clock(x.ts)}</time><span><span class="name" style=${`--c:var(--p${a.color})`}>${a.name}</span> ${brief(x.text)}</span></div>`; })}</div>`;
 }
 
+function WorkTime({ startedAt }) {
+  const [, beat] = useState(0);
+  useEffect(() => { const t = setInterval(() => beat((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  return html`<span>${span(Math.max(0, Date.now() - startedAt))}</span>`;
+}
+
 function Strip({ a, thin }) {
-  const c = `--c:var(--p${a.color});--off:${-(a.color * 1.7 % 6).toFixed(1)}s`, on = S.agent === a.id;
-  if (thin) return html`<button class='strip thin' style=${c} aria-pressed=${on} title=${`${a.name}, ${a.role}`} onClick=${() => pickAgent(a.id)}><strong>${a.name}</strong><em>${a.role}</em></button>`;
-  const text = { working: a.now || 'Thinking', preparing: a.now, queued: a.waitingFor || 'Starting', delivered: a.changes?.files.length ? `Done. ${a.changes.files.length} file${a.changes.files.length > 1 ? 's' : ''} changed.` : 'Done.', failed: a.error?.split('\n')[0] || 'Ran into a problem', stopped: 'Stopped' }[a.status];
-  const time = a.status === 'working' ? span(Date.now() - a.startedAt) : a.spent ? span(a.spent) : '';
-  const busy = ['working', 'preparing'].includes(a.status);
-  return html`<button class=${`strip ${busy ? 'run' : ''} ${a.status === 'queued' ? 'later' : ''} ${['failed', 'stopped'].includes(a.status) ? 'bad' : ''}`} style=${c} aria-pressed=${on} onClick=${() => pickAgent(a.id)}>
-    ${busy && html`<i class="orbit" key="orbit" aria-hidden="true"><b></b></i><i class="beam" key="beam" aria-hidden="true"><b></b></i><i class="ping" key=${`ping ${text}`} aria-hidden="true"></i>`}<strong>${a.name}</strong><em>${a.role}</em><span class="doing" key=${text}>${text}</span><span class="foot"><span class="chip" title=${a.runs || a.model || ''}>${a.where === 'cloud' ? 'Cloud' : modelName(a.runs || a.model) || engineName(a.engine)}</span><span>${time}</span></span></button>`;
+  const { mode, label, detail } = station(a, S.project.paused, S.offline);
+  return html`<button class=${'station ' + mode + (thin ? ' thin' : '')} style=${'--c:var(--p' + a.color + ')'}
+      aria-pressed=${S.agent === a.id} onClick=${() => pickAgent(a.id)}>
+    <span class="identity"><strong>${a.name}</strong><em>${a.role}</em></span>
+    <span class="state">${label}</span>
+    ${!thin && html`<span class="doing" key=${detail} title=${detail}>${detail}</span>
+      <span class="foot"><span title=${a.runs || a.model || ''}>${a.where === 'cloud' ? 'Cloud · ' : ''}${modelName(a.runs || a.model) || engineName(a.engine)}</span>
+      ${a.status === 'working' && a.startedAt && mode === 'active' ? html`<${WorkTime} startedAt=${a.startedAt} />` : a.spent ? span(a.spent) : ''}</span>`}
+  </button>`;
 }
 
 function Diff({ text }) {
@@ -317,20 +379,21 @@ function Earlier({ l, what }) {
 
 function PlayIt({ a, small }) {
   const r = S.project.preview[a.id], stop = r?.status === 'running' && r.program !== false; // files alone have nothing to stop
-  const go = html`<button class=${`btn small ${small ? 'playit' : 'main'}`} disabled=${r?.status === 'starting'} title=${a.play?.how || ''} onClick=${() => play({ agent: a.id })}>${r?.status === 'starting' ? 'Starting' : small ? 'Play' : `Play ${a.name}'s work`}</button>`, end = html`<button class=${`btn small ${small ? 'playit' : ''}`} onClick=${tryIt(() => P('play/stop', { agent: a.id }))}>${small ? 'Stop' : 'Stop the game'}</button>`;
+  const go = html`<button class=${`btn small ${small ? 'playit' : 'main'}`} disabled=${r?.status === 'starting'} title=${a.play?.how || ''} onClick=${() => play({ agent: a.id })}>${r?.status === 'starting' ? 'Starting' : small ? 'Preview' : `Preview ${a.name}'s work`}</button>`, end = html`<button class=${`btn small ${small ? 'playit' : ''}`} onClick=${tryIt(() => P('play/stop', { agent: a.id }))}>${small ? 'Stop' : 'Stop preview'}</button>`;
   return small ? stop ? end : go : html`${stop && end}${go}`;
 }
 
 function Agent({ a }) {
   const [v, setV] = useState('log'); const [diff, setDiff] = useState(null);
   const data = S.logs[a.id] || { log: [] }, top = useRef();
-  useEffect(() => { const r = top.current.getBoundingClientRect(); if (r.top > innerHeight - 260) top.current.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, []);
+  useEffect(() => { const r = top.current.getBoundingClientRect(); if (r.top > innerHeight - 260 || r.top < 0) top.current.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, []);
   useEffect(() => { if (v === 'diff') P('agent/diff', { agent: a.id }).then((r) => setDiff(r.diff)).catch((e) => setDiff(`# ${e.message}`)); }, [v, a.status]);
   const busy = ['working', 'preparing', 'queued'].includes(a.status);
   // A new job or note: fetch it. The steps in between arrive by themselves.
   const key = useRef(a.jobKey); useEffect(() => { if (key.current === a.jobKey) return; key.current = a.jobKey; P('agent/log', { agent: a.id }).then((r) => { S.logs[a.id] = r; draw(); }).catch(() => {}); }, [a.jobKey]);
   return html`<div class="who" ref=${top} style=${`--c:var(--p${a.color})`}>
     <header><h2>${a.name}<small>${a.role}. ${engineName(a.engine)}${a.runs || a.model ? ` ${modelName(a.runs || a.model)}` : ''}${a.tools.length ? `, using ${a.tools.join(', ')}` : ''}${a.where === 'cloud' ? ', in the cloud' : ''}</small></h2>
+      <button class="btn small bare" onClick=${() => set({ agent: null })}>Close</button>
       ${a.where === 'cloud' && a.cloud?.page && html`<button class="btn small" onClick=${() => openLink(a.cloud.page)}>Open in Claude</button>`}${a.playable && !PHONE && html`<${PlayIt} a=${a} />`}
       ${busy && html`<button class="btn small" onClick=${tryIt(() => P('agent/stop', { agent: a.id }))}>Stop</button>`}</header>
     <div class="seg">${[['log', 'What happened'], ['report', 'Report'], ['job', 'The job'], ...(a.workspace === 'read_only' ? [] : [['diff', 'Changes']])].map(([k, t]) => html`<button aria-pressed=${v === k} onClick=${() => setV(k)}>${t}</button>`)}</div>
@@ -345,7 +408,7 @@ function Agent({ a }) {
 
 function Plan() {
   const l = S.project.plan;
-  if (!l.length) return html`<div class="none"><h2>No plan yet</h2><p>Once the Director knows your vision, the milestones appear here. Each one is something you can play or see.</p></div>`;
+  if (!l.length) return html`<div class="none"><h2>No plan yet</h2><p>Once the Director knows your vision, the milestones appear here. Each milestone has a goal and a list of tasks.</p></div>`;
   return l.map((m) => { const t = m.tasks || [], done = t.length > 0 && t.every((x) => x.status === 'done'); return html`<div class=${`stone ${done ? 'full' : ''}`}><div class="top"><h2>${m.title}</h2><span>${done ? 'Complete' : `${t.filter((x) => x.status === 'done').length} of ${t.length}`}</span></div>${m.goal && html`<p>${m.goal}</p>`}<div class="xp"><i style=${`width:${t.length ? t.filter((x) => x.status === 'done').length / t.length * 100 : 0}%`}></i></div><ul>${t.map((x) => html`<li class=${x.status}><span>${x.title}</span><small>${x.who || ''}</small></li>`)}</ul></div>`; });
 }
 
@@ -353,8 +416,8 @@ function Art() {
   const p = S.project; const [only, setOnly] = useState(false);
   const pending = p.jobs.filter((j) => j.items.some((i) => i.status !== 'done')).reverse();
   const groups = useMemo(() => { const m = new Map(); for (const x of [...p.media].reverse()) { if (only && !x.approved) continue; const k = x.title || 'Other'; if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return [...m]; }, [p.media, p.media.length, only, p.feed.length]);
-  if (!p.media.length && !pending.length) return html`<div class="none"><h2>No art yet</h2><p>Concepts, screenshots, sounds and 3D models collect here. ChatGPT paints the pictures; the Director shows you the good ones.</p></div>`;
-  return html`<div class="head"><h2>Art</h2><div class="seg"><button aria-pressed=${!only} onClick=${() => setOnly(false)}>Everything</button><button aria-pressed=${only} onClick=${() => setOnly(true)}>Your picks</button></div></div>
+  if (!p.media.length && !pending.length) return html`<div class="none"><h2>No media yet</h2><p>Images, screenshots, videos, sounds and 3D models appear here.</p></div>`;
+  return html`<div class="head"><h2>Media</h2><div class="seg"><button aria-pressed=${!only} onClick=${() => setOnly(false)}>Everything</button><button aria-pressed=${only} onClick=${() => setOnly(true)}>Your picks</button></div></div>
     ${!only && pending.map((j) => html`<div class="group"><h3>${j.title}</h3><div class="wall">${j.items.filter((i) => i.status !== 'done').map((i) => html`<div class="tile" style="cursor:auto" title=${i.prompt}><div class=${`blank ${i.status}`}>${i.status === 'failed' ? i.error : i.status === 'working' ? 'Painting' : 'Waiting'}</div><span>${i.label}</span></div>`)}</div></div>`)}
     ${groups.map(([t, l]) => html`<div class="group"><h3>${t}</h3><div class="wall">${l.map((x, i) => html`<button class="tile" onClick=${() => set({ light: { items: l, at: i } })}>${x.kind === 'image' || x.kind === 'screenshot' ? html`<img src=${media(x.file)} alt=${x.label} loading="lazy" />` : html`<div class="blank">${{ model: '3D model', sound: 'Sound', video: 'Video' }[x.kind] || 'File'}</div>`}${x.approved && html`<${Circle} />`}<span>${x.label}</span></button>`)}</div></div>`)}
     ${only && !groups.length && html`<p class="hint">Nothing circled yet.</p>`}`;
@@ -363,7 +426,7 @@ function Art() {
 function Vision() {
   const p = S.project; const [edit, setEdit] = useState(null);
   if (edit !== null) return html`<div class="head"><h2>Edit the vision</h2><div class="row"><button class="btn" onClick=${() => setEdit(null)}>Cancel</button><button class="btn main" onClick=${tryIt(async () => { await P('project/settings', { vision: edit }); setEdit(null); })}>Save vision</button></div></div><textarea class="big" value=${edit} onInput=${(e) => setEdit(e.target.value)}></textarea>`;
-  if (!p.vision) return html`<div class="none"><h2>The vision isn't written yet</h2><p>As you talk, the Director writes down what the game is, how it feels and what you like. Every person on the crew reads it before they start.</p>${!PHONE && html`<button class="btn" onClick=${() => setEdit('# The game\n\n')}>Write it yourself</button>`}</div>`;
+  if (!p.vision) return html`<div class="none"><h2>The vision isn't written yet</h2><p>As you talk, the Director writes down your goal, audience, preferences and decisions. Every person on the crew reads it before they start.</p>${!PHONE && html`<button class="btn" onClick=${() => setEdit('# Project vision\n\n')}>Write it yourself</button>`}</div>`;
   return html`<div class="head"><p class="hint">Everyone on the crew reads this before they start.</p>${!PHONE && html`<button class="btn small" onClick=${() => setEdit(p.vision)}>Edit</button>`}</div><div class="page"><${Md} text=${p.vision} /></div>`;
 }
 
@@ -497,7 +560,7 @@ function Usage() {
     <section><h3>Left on your plans</h3><div class="plans"><${Tank} e="claude" /><${Tank} e="codex" /></div></section>
     <section><div class="line"><h3>What the work would cost</h3></div>
       <div class="line filters"><div class="seg">${[[1, 'Today'], [7, '7 days'], [30, '30 days'], [0, 'All time']].map(([n, t]) => html`<button aria-pressed=${days === n} onClick=${() => setDays(n)}>${t}</button>`)}</div>
-        ${p && html`<div class="seg">${[[false, p.name], [true, 'All games']].map(([k, t]) => html`<button aria-pressed=${all === k} onClick=${() => setAll(k)}>${t}</button>`)}</div>`}</div>
+        ${p && html`<div class="seg">${[[false, p.name], [true, 'All projects']].map(([k, t]) => html`<button aria-pressed=${all === k} onClick=${() => setAll(k)}>${t}</button>`)}</div>`}</div>
       ${!v ? html`<p class="hint">Counting</p>` : !v.models.length ? html`<p class="hint">Nobody has worked in this time.</p>` : html`
         <div class="bill"><div class="total"><strong>${usd(v.usd)}</strong><span>at API prices, for ${many(tokens)} tokens</span></div>
           <div><b>${usd(v.claude.usd)}</b><span>Claude</span></div>
@@ -508,7 +571,7 @@ function Usage() {
   </div></div>`;
 }
 
-// Setting up agents in the cloud, once per game. The cloud task itself can only be made on Claude's website.
+// Setting up agents in the cloud, once per project. The cloud task itself can only be made on Claude's website.
 function Cloud() {
   const p = S.project, c = p.cloud; const [url, setUrl] = useState(''), [token, setToken] = useState(''), [err, setErr] = useState(null), [copied, setCopied] = useState(false);
   const close = () => set({ dialog: 'settings' });
@@ -519,7 +582,7 @@ function Cloud() {
   return html`<div class="over" onClick=${(e) => e.target === e.currentTarget && close()}><div class="win" role="dialog" aria-label="Agents in the cloud">
     <div class="line"><h2>Agents in the cloud</h2><button class="btn small" onClick=${close}>Back</button></div>
     <p>Claude agents work on Anthropic's computers instead of yours. They use your Claude plan as before; the computers cost nothing extra. Unfinished work goes to GitHub on branches that start with crew/.</p>
-    ${!c.github ? html`<p class="wrong">The cloud gets your game from GitHub. Put it on GitHub first, under Settings.</p>` : html`
+    ${!c.github ? html`<p class="wrong">The cloud gets your project from GitHub. Put it on GitHub first, under Settings.</p>` : html`
     <ol class="steps">
       <li><b>Make a cloud task</b><span>Open the page, make a new task in the cloud (not on this computer), and pick the repository <b>${repo}</b>. If it isn't in the list, connect GitHub there first.</span><button class="btn small" onClick=${() => openLink('https://claude.ai/code/routines')}>Open the page</button></li>
       <li><b>Paste these instructions into it</b><span>They tell Claude that jobs from Director come from you. Under Advanced settings, remove the connectors; the crew doesn't need them. The model you pick there is the one the crew uses.</span><button class="btn small" onClick=${copy}>${copied ? 'Copied' : 'Copy the instructions'}</button></li>
@@ -573,7 +636,7 @@ function Settings() {
   const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const [gh, setGh] = useState(null);
   const save = tryIt((o) => api('settings', o)); const close = () => set({ dialog: null });
   useEffect(() => { const k = (e) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  const git = async (b) => { setBusy(true); setGh(null); try { await P('project/github', b); toast('Your game is on GitHub.'); } catch (e) { setGh(e.message); } finally { setBusy(false); } };
+  const git = async (b) => { setBusy(true); setGh(null); try { await P('project/github', b); toast('Your project is on GitHub.'); } catch (e) { setGh(e.message); } finally { setBusy(false); } };
   return html`<div class="over" onClick=${(e) => e.target === e.currentTarget && close()}><div class="win" role="dialog" aria-label="Settings">
     <div class="line"><h2>Settings</h2><button class="btn small" onClick=${close}>Close</button></div>
     <section><h3>Who directs</h3><div class="line"><div><b>${engineName(s.directorEngine)}</b><div class="hint">${s.directorModels[s.directorEngine] ? modelName(s.directorModels[s.directorEngine]) : `Default model${p?.director.model ? `, now ${modelName(p.director.model)}` : ''}`}</div></div><button class="btn small" onClick=${() => set({ dialog: 'model' })}>Change</button></div>
@@ -583,25 +646,25 @@ function Settings() {
       ${['claude', 'codex'].map((e) => html`<div class="line"><div><b>${c.labels[e].label}</b><div class="hint">${c.engines[e]?.installed ? `Version ${c.engines[e].version}${c.engines[e].plan ? `, ${c.engines[e].plan} plan` : ''}` : 'Not found on this computer'}${e === 'codex' ? '. Also paints the pictures.' : ''}</div></div><div class="row"><${EngineState} e=${e} /><${Switch} on=${s.use[e]} label=${`Use ${c.labels[e].label} for the crew`} onChange=${(v) => save({ use: { [e]: v } })} /></div></div>`)}
       <div class="two"><label class="field"><span>Claude model</span><${ModelSelect} engine="claude" value=${s.models.claude} onSave=${(v) => save({ models: { claude: v } })} /></label><label class="field"><span>ChatGPT model</span><${ModelSelect} engine="codex" value=${s.models.codex} onSave=${(v) => save({ models: { codex: v } })} /></label></div>
       <div class="line"><div><b>Most people at once</b><div class="hint">The Director decides how many to hire. This is the ceiling. More people use up your plans faster.</div></div><${Text} type="number" min="1" max="24" style="width:80px" value=${s.maxAgents} onSave=${(v) => save({ maxAgents: v })} /></div>
-      <div class="line"><div><b>Playtest out of sight</b><div class="hint">Testers play in hidden, silent browsers instead of opening games on your screen. They still use this computer's graphics card. Applies the next time someone starts.</div></div><${Switch} on=${s.hiddenTests !== false} label="Playtest out of sight" onChange=${(v) => save({ hiddenTests: v })} /></div></section>
+      <div class="line"><div><b>Test in the background</b><div class="hint">Agents run browser checks out of sight with sound muted. This applies when they start their next job.</div></div><${Switch} on=${s.hiddenTests !== false} label="Test in the background" onChange=${(v) => save({ hiddenTests: v })} /></div></section>
     ${p && html`<section><h3>Agents in the cloud</h3>
-      <div class="line"><div><b>${p.cloud.testing ? 'Testing the connection' : p.cloud.problem && p.cloud.set ? 'Not working' : p.cloud.ready ? 'On for this game' : p.cloud.set ? 'Off for this game' : 'Not set up for this game'}</b><div class="hint">${p.cloud.testing || (p.cloud.set && p.cloud.problem) || "Claude agents work on Anthropic's computers, so yours stays fast. Playing, merging, pictures and ChatGPT agents stay here."}</div></div><div class="row" style="flex:0 0 auto;width:max-content;flex-wrap:nowrap"><button class="btn small" onClick=${() => set({ dialog: 'cloud' })}>${p.cloud.set ? 'Change' : 'Set up'}</button>${p.cloud.set && !p.cloud.problem && !p.cloud.testing && html`<${Switch} on=${p.cloud.on} label="Agents in the cloud" onChange=${tryIt((v) => P('project/cloud/switch', { on: v }))} />`}</div></div>
+      <div class="line"><div><b>${p.cloud.testing ? 'Testing the connection' : p.cloud.problem && p.cloud.set ? 'Not working' : p.cloud.ready ? 'On for this project' : p.cloud.set ? 'Off for this project' : 'Not set up for this project'}</b><div class="hint">${p.cloud.testing || (p.cloud.set && p.cloud.problem) || "Claude agents work on Anthropic's computers, so yours stays fast. Previews, merging, pictures and ChatGPT agents stay here."}</div></div><div class="row" style="flex:0 0 auto;width:max-content;flex-wrap:nowrap"><button class="btn small" onClick=${() => set({ dialog: 'cloud' })}>${p.cloud.set ? 'Change' : 'Set up'}</button>${p.cloud.set && !p.cloud.problem && !p.cloud.testing && html`<${Switch} on=${p.cloud.on} label="Agents in the cloud" onChange=${tryIt((v) => P('project/cloud/switch', { on: v }))} />`}</div></div>
       ${p.cloud.set && html`<div class="line"><div><b>Most people in the cloud at once</b><div class="hint">On top of those on this computer. More people use up your Claude plan faster.</div></div><${Text} type="number" min="1" max="24" style="width:80px" value=${s.maxCloud} onSave=${(v) => save({ maxCloud: v })} /></div><div class="line"><button class="btn small bare" onClick=${tryIt(() => P('project/cloud/remove'))}>Forget the address and token</button></div>`}</section>`}
     <section><h3>What the crew may do on this computer</h3><div class="radio" role="radiogroup">
       <button role="radio" aria-checked=${s.access !== 'full'} onClick=${() => save({ access: 'guarded' })}><b>Screened</b><small>Each agent works in its own folder, and the CLIs block commands that look risky. Best for almost everything.</small></button>
       <button role="radio" aria-checked=${s.access === 'full'} onClick=${() => save({ access: 'full' })}><b>Full access</b><small>No checks. Agents can run any command and change any file on this computer. Only choose this if screening blocks real work.</small></button></div></section>
     ${p && html`<section><h3>${p.name}</h3>
-      ${[['run', 'Starts the game', 'npm run dev'], ['url', 'Opens at', 'http://localhost:5173'], ['setup', 'Prepares a fresh copy', 'npm install'], ['check', 'Tests the game', 'npm run build']].map(([k, t, ph]) => html`<label class="field"><span>${t}</span><${Text} placeholder=${`For example ${ph}`} value=${p.commands[k]} onSave=${tryIt((v) => P('project/settings', { commands: { [k]: v } }))} /></label>`)}
-      <p class="hint">The Director fills these in. Change them only if Play does the wrong thing.</p>
+      ${[['run', 'Starts the preview', 'npm run dev'], ['url', 'Opens at', 'http://localhost:5173'], ['setup', 'Prepares a fresh copy', 'npm install'], ['check', 'Checks the project', 'npm run build']].map(([k, t, ph]) => html`<label class="field"><span>${t}</span><${Text} placeholder=${`For example ${ph}`} value=${p.commands[k]} onSave=${tryIt((v) => P('project/settings', { commands: { [k]: v } }))} /></label>`)}
+      <p class="hint">The Director fills these in when needed. Leave unused commands blank.</p>
       ${p.remote ? html`<div class="line"><div><b>Send every change to GitHub</b><div class="hint" style="overflow-wrap:anywhere">${p.remote}, branch ${p.branch}</div></div><${Switch} on=${p.autoPush} label="Send every change to GitHub" onChange=${tryIt((v) => P('project/settings', { autoPush: v }))} /></div>`
-        : html`<div class="line"><div><b>GitHub</b><div class="hint">This game is only on this computer.</div></div>${c.helpers?.gh && html`<button class="btn small" disabled=${busy} onClick=${() => git({})}>${busy ? 'Uploading' : 'Create a private repository'}</button>`}</div>
+        : html`<div class="line"><div><b>GitHub</b><div class="hint">This project is only on this computer.</div></div>${c.helpers?.gh && html`<button class="btn small" disabled=${busy} onClick=${() => git({})}>${busy ? 'Uploading' : 'Create a private repository'}</button>`}</div>
           <div class="row" style="flex-wrap:nowrap"><input type="text" placeholder="Or paste the address of an empty repository" value=${url} onInput=${(e) => setUrl(e.target.value)} /><button class="btn small" disabled=${!url.trim() || busy} onClick=${() => git({ url })}>Use it</button></div>`}
       ${gh && html`<p class="wrong">${gh}</p>`}
       <div class="line"><button class="btn small" onClick=${() => set({ dialog: 'usage' })}>See what it used</button><button class="btn small bare" onClick=${tryIt(() => P('project/folder'))}>Open the folder</button></div></section>`}
     <section><h3>Billing</h3><div class="line"><div><b>Pay with API keys instead of your plans</b><div class="hint">Off: Claude and ChatGPT use the subscriptions their CLIs are signed in to, and API keys on this computer are ignored.</div></div><${Switch} on=${s.apiKeys} label="Pay with API keys" onChange=${(v) => save({ apiKeys: v })} /></div></section>
     <section><h3>If a CLI isn't found</h3><div class="two"><label class="field"><span>Path to Claude</span><${Text} placeholder="Found by itself" value=${s.paths.claude} onSave=${(v) => save({ paths: { claude: v } })} /></label><label class="field"><span>Path to ChatGPT (codex)</span><${Text} placeholder="Found by itself" value=${s.paths.codex} onSave=${(v) => save({ paths: { codex: v } })} /></label></div></section>
-    ${window.desk?.key && s.pointKey !== undefined && html`<section><h3>Point at problems</h3><div class="line"><div><b>Key to press in a game</b><div class="hint">It stops the picture. Draw around what's wrong, write a few words, and the Director gets it and knows what you were playing.</div></div><select style="width:auto" aria-label="Key to press in a game" value=${s.pointKey} onChange=${(e) => save({ pointKey: e.target.value })}>${['F6', 'F7', 'F8', 'F9', 'F10'].map((k) => html`<option value=${k}>${k}</option>`)}<option value="">Off</option></select></div>${S.taken && html`<p class="wrong">Another program already uses ${s.pointKey}. Choose a different key.</p>`}</section>`}
-    ${!OWN && c.window && html`<div class="line"><div><b>Director's own window</b><div class="hint">${c.window.error ? `That didn't work: ${c.window.error}` : c.window.ready ? 'Ready. Director opens in it from now on.' : 'Without the browser bar on top, and with a key to point at problems in a running game. Downloads about 160 MB once and needs 350 MB of space.'}</div></div><button class="btn small" disabled=${c.window.getting || c.window.ready} onClick=${tryIt(() => api('window/get'))}>${c.window.getting ? 'Downloading' : c.window.error ? 'Try again' : 'Get it'}</button></div>`}
+    ${window.desk?.key && s.pointKey !== undefined && html`<section><h3>Point at problems</h3><div class="line"><div><b>Screenshot shortcut</b><div class="hint">It stops the picture. Draw around what's wrong, write a few words, and the Director gets it and knows what you were previewing.</div></div><select style="width:auto" aria-label="Screenshot shortcut" value=${s.pointKey} onChange=${(e) => save({ pointKey: e.target.value })}>${['F6', 'F7', 'F8', 'F9', 'F10'].map((k) => html`<option value=${k}>${k}</option>`)}<option value="">Off</option></select></div>${S.taken && html`<p class="wrong">Another program already uses ${s.pointKey}. Choose a different key.</p>`}</section>`}
+    ${!OWN && c.window && html`<div class="line"><div><b>Director's own window</b><div class="hint">${c.window.error ? `That didn't work: ${c.window.error}` : c.window.ready ? 'Ready. Director opens in it from now on.' : 'Without the browser bar on top, and with a key to point at problems in a preview. Downloads about 160 MB once and needs 350 MB of space.'}</div></div><button class="btn small" disabled=${c.window.getting || c.window.ready} onClick=${tryIt(() => api('window/get'))}>${c.window.getting ? 'Downloading' : c.window.error ? 'Try again' : 'Get it'}</button></div>`}
     <div class="line"><button class="btn small" onClick=${quit}>Quit Director</button>${c.platform === 'win32' && html`<button class="btn small" onClick=${tryIt(async () => { await api('shortcut'); toast('Director is on your desktop.'); })}>Put it on the desktop</button>`}<button class="btn small" onClick=${tryIt(async () => { await api('engines/check'); toast('Checked.'); })}>Check the CLIs again</button></div>
   </div></div>`;
 }
@@ -609,35 +672,42 @@ const short = (n) => n > 999999 ? `${(n / 1e6).toFixed(1)} million` : n > 999 ? 
 
 // ---------------------------------------------------------------- first screen
 
-const MODES = [['new', 'A new game'], ['open', 'A game on this computer'], ['clone', 'A game on GitHub']];
+const MODES = [['new', 'New project'], ['open', 'Open folder'], ['clone', 'From GitHub']];
 function Start() {
   const c = S.common; const last = (() => { try { return localStorage.getItem('folder') || ''; } catch { return ''; } })();
   const [m, setM] = useState('new'); const [f, setF] = useState({ idea: '', name: '', folder: last, url: '' }); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null);
   const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const browse = tryIt(async () => { const r = await api('pick-folder', { title: m === 'open' ? 'Choose the game\'s folder' : 'Choose where to keep the game' }); if (r.folder) setF({ ...f, folder: r.folder }); });
-  const go = async () => { setBusy(true); setErr(null); askNotify(); try { const p = await api('project/add', { mode: m, ...f }); if (m !== 'open') try { localStorage.setItem('folder', f.folder); } catch {} set({ project: p, dialog: null, agent: null, logs: {}, tab: 'crew' }); try { localStorage.setItem('last', p.id); } catch {} } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const browse = tryIt(async () => { const r = await api('pick-folder', { title: m === 'open' ? 'Choose the project folder' : 'Choose where to keep the project' }); if (r.folder) setF({ ...f, folder: r.folder }); });
+  const go = async () => { setBusy(true); setErr(null); askNotify(); try { const p = await api('project/add', { mode: m, folder: f.folder, name: m === 'new' ? f.name : '', url: m === 'clone' ? f.url : '', idea: m === 'clone' ? '' : f.idea }); if (m !== 'open') try { localStorage.setItem('folder', f.folder); } catch {} set({ project: p, dialog: null, agent: null, logs: {}, tab: 'hall', narrow: 'talk' }); try { localStorage.setItem('last', p.id); } catch {} } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const ready = ['claude', 'codex'].some((e) => c.engines[e]?.installed && c.engines[e].signedIn !== false && c.settings.use[e]);
-  if (PHONE) return html`<main class="start"><div><h1>Your games</h1>${c.projects.map((x) => html`<button class="btn main" disabled=${x.missing} onClick=${() => openProject(x.id)}>${x.name}</button>`)}${!c.projects.length && html`<p class="sub">Start one on the computer first.</p>`}</div></main>`;
-  return html`<main class="start"><div>
-    <h1>What are we making?</h1>
-    <p class="sub">Tell the Director. It hires the crew, gives out the work, checks it, and puts your game together.</p>
-    <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><div><b>${c.labels[e].label}</b><div class="hint">${c.engines[e] && !c.engines[e].installed ? 'The CLI isn\'t on this computer' : e === 'codex' ? 'Builds, and paints the pictures' : 'Directs and builds'}</div></div><${EngineState} e=${e} /></div>`)}</div>
-    ${Object.values(c.engines).some((e) => !e.installed || e.signedIn === false) && html`<div class="row"><button class="btn small" onClick=${tryIt(() => api('engines/check'))}>Check again</button><span class="hint">You can start with just one of them. Without ChatGPT there are no painted concepts.</span></div>`}
-    <div class="seg" role="tablist">${MODES.map(([k, t]) => html`<button aria-pressed=${m === k} onClick=${() => { setM(k); setErr(null); }}>${t}</button>`)}</div>
-    ${m !== 'clone' && html`<label class="field"><span>${m === 'new' ? 'The idea' : 'What do you want to do next?'}</span><textarea placeholder=${m === 'new' ? 'A rough idea is enough: what you play, what it feels like, what it should look like' : 'Optional. The Director looks through the project first.'} value=${f.idea} onInput=${up('idea')}></textarea></label>`}
-    ${m === 'new' && html`<label class="field"><span>Working title</span><input type="text" value=${f.name} onInput=${up('name')} /></label>`}
-    ${m === 'clone' && html`<label class="field"><span>GitHub address</span><input type="text" placeholder="https://github.com/you/your-game" value=${f.url} onInput=${up('url')} /></label>`}
-    <div class="field"><span>${m === 'open' ? 'The game\'s folder' : 'Keep it in'}</span><div class="folder"><input type="text" aria-label="Folder" placeholder=${c.platform === 'win32' ? 'C:\\Games' : '/home/you/games'} value=${f.folder} onInput=${up('folder')} /><button class="btn" onClick=${browse}>Browse</button></div>
+  if (PHONE) return html`<main class="start"><div><h1>Your projects</h1>${c.projects.map((x) => html`<button class="btn main" disabled=${x.missing} onClick=${() => openProject(x.id)}>${x.name}</button>`)}${!c.projects.length && html`<p class="sub">Start one on the computer first.</p>`}</div></main>`;
+  return html`<main class="start launch"><div>
+    <div class="launch-bar">
+      <div class="wordmark"><span aria-hidden="true">✦</span> Director</div>
+      <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><b>${c.labels[e].label}</b><${EngineState} e=${e} /></div>`)}</div>
+    </div>
+    <div class="welcome">
+      <h1>Enter the Keep</h1>
+      <p class="sub">Brief your Director and manage a crew of AI agents from your own 3D headquarters.</p>
+    </div>
+    ${Object.values(c.engines).some((e) => !e.installed || e.signedIn === false) && html`<div class="row"><button class="btn small" onClick=${tryIt(() => api('engines/check'))}>Check again</button><span class="hint">You can start with either assistant. ChatGPT also generates images.</span></div>`}
+    <div class="seg modes" role="group" aria-label="Project source">${MODES.map(([k, t]) => html`<button aria-pressed=${m === k} onClick=${() => { setM(k); setErr(null); }}>${t}</button>`)}</div>
+    ${m !== 'clone' && html`<label class="field"><span>${m === 'new' ? 'Project brief' : 'What do you want to do next?'}</span><textarea placeholder=${m === 'new' ? 'A report, a website, a campaign, a game… What do you want to make, and who is it for?' : 'Optional. The Director looks through the project first.'} value=${f.idea} onInput=${up('idea')}></textarea></label>`}
+    <div class=${m === 'new' ? 'location-pair' : 'source-fields'}>
+    ${m === 'new' && html`<label class="field"><span>Project name</span><input type="text" placeholder="Untitled project" value=${f.name} onInput=${up('name')} /></label>`}
+    ${m === 'clone' && html`<label class="field"><span>GitHub address</span><input type="text" placeholder="https://github.com/you/your-project" value=${f.url} onInput=${up('url')} /></label>`}
+    <div class="field"><span>${m === 'open' ? 'Project folder' : 'Keep it in'}</span><div class="folder"><input type="text" aria-label="Folder" placeholder=${c.platform === 'win32' ? 'C:\\Projects' : '/home/you/projects'} value=${f.folder} onInput=${up('folder')} /><button class="btn" onClick=${browse}>Browse</button></div>
       ${m === 'open' && html`<span class="hint">If it has no version history yet, Director starts one with git, so every change can be undone.</span>`}</div>
+    </div>
     ${err && html`<p class="wrong">${err}</p>`}
-    <div class="row"><button class="btn main" style="font-size:18px;padding:10px 24px" disabled=${busy || !ready || !f.folder.trim() || (m === 'new' && !f.name.trim()) || (m === 'clone' && !f.url.trim())} onClick=${go}>${busy ? (m === 'clone' ? 'Downloading' : 'Opening') : 'Call the Director'}</button>${S.project && html`<button class="btn" onClick=${() => set({ dialog: null })}>Back to ${S.project.name}</button>`}</div>
-    ${c.projects.length > 0 && html`<div><h3 style="margin-bottom:6px">Your games</h3><div class="recent">${c.projects.map((p) => html`<div><button class="go" disabled=${p.missing} onClick=${() => openProject(p.id)}><b>${p.name}</b><small>${p.missing ? 'The folder is gone' : p.path}</small></button><button class="btn small bare" title="Takes it off this list. The files stay." onClick=${tryIt(async () => { await api('project/remove', { project: p.id }); if (S.project?.id === p.id) set({ project: null }); })}>Remove</button></div>`)}</div></div>`}
-  </div></main>`;
+    <div class="row"><button class="btn main start-action" disabled=${busy || !ready || !f.folder.trim() || (m === 'new' && !f.name.trim()) || (m === 'clone' && !f.url.trim())} onClick=${go}>${busy ? (m === 'clone' ? 'Downloading' : 'Opening') : 'Call the Director'}</button>${S.project && html`<button class="btn" onClick=${() => set({ dialog: null })}>Back to ${S.project.name}</button>`}</div>
+    ${c.projects.length > 0 && html`<div><h3 style="margin-bottom:6px">Your projects</h3><div class="recent">${c.projects.map((p) => html`<div><button class="go" disabled=${p.missing} onClick=${() => openProject(p.id)}><b>${p.name}</b><small>${p.missing ? 'The folder is gone' : p.path}</small></button><button class="btn small bare" title="Takes it off this list. The files stay." onClick=${tryIt(async () => { await api('project/remove', { project: p.id }); if (S.project?.id === p.id) set({ project: null }); })}>Remove</button></div>`)}</div></div>`}
+  </div><aside class="practice"><${Hall} /></aside></main>`;
 }
 
 // ---------------------------------------------------------------- frame
 
-const play = tryIt(async (what = {}) => { toast('Starting the game'); const r = await P('play', what); if (r.url) await openLink(r.url); const tip = S.point ? `Press ${S.point} in the game to show the Director what's wrong.` : ''; if (r.url) tip ? toast(tip) : set({ toast: null }); else toast(`${r.status === 'stopped' ? 'Started. If nothing opens, the game closed again.' : 'The game is starting in its own window.'} ${tip}`); });
+const play = tryIt(async (what = {}) => { toast('Opening preview'); const r = await P('play', what); if (r.url) await openLink(r.url); const tip = S.point ? `Press ${S.point} in the preview to show the Director what's wrong.` : ''; if (r.url) tip ? toast(tip) : set({ toast: null }); else toast(`${r.status === 'stopped' ? 'The preview process finished.' : 'The preview is starting in its own window.'} ${tip}`); });
 
 const quit = tryIt(async () => { await api('quit'); document.body.innerHTML = '<div class="start"><p>Director is closed. The crew goes on where it was next time.</p></div>'; setTimeout(() => window.close(), 1500); });
 
@@ -647,12 +717,13 @@ function Bar() {
   const run = p.preview.main?.status === 'running' && p.preview.main.program !== false;
   return html`<header class="bar">
     <div class="pick"><button aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); setOpen(!open); }}>${p.name}<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      ${open && html`<div class="menu">${c.projects.map((x) => html`<button onClick=${() => openProject(x.id)}><span>${x.name}</span><small>${x.waiting ? 'Needs you' : x.working ? `${x.working} working` : ''}</small></button>`)}<hr />${PHONE ? html`<button onClick=${() => set({ tab: 'vision', narrow: 'side' })}>Vision</button><button onClick=${() => set({ tab: 'history', narrow: 'side' })}>History</button><button onClick=${() => set({ dialog: 'usage' })}>What's left of your plans</button>` : html`<button onClick=${() => set({ dialog: 'start' })}>Start or open another game</button>${c.phone && html`<button onClick=${() => set({ dialog: 'phone' })}>Use it on your phone</button>`}<button onClick=${quit}>Quit Director</button>`}</div>`}</div>
+      ${open && html`<div class="menu">${c.projects.map((x) => html`<button onClick=${() => openProject(x.id)}><span>${x.name}</span><small>${x.waiting ? 'Needs you' : x.working ? `${x.working} working` : ''}</small></button>`)}<hr />${PHONE ? html`<button onClick=${() => set({ tab: 'vision', narrow: 'side' })}>Vision</button><button onClick=${() => set({ tab: 'history', narrow: 'side' })}>History</button><button onClick=${() => set({ dialog: 'usage' })}>What's left of your plans</button>` : html`<button onClick=${() => set({ dialog: 'start' })}>Start or open another project</button>${c.phone && html`<button onClick=${() => set({ dialog: 'phone' })}>Use it on your phone</button>`}<button onClick=${quit}>Quit Director</button>`}</div>`}</div>
     <span class="where">${p.remote ? (p.pushed && !p.pushed.ok ? 'GitHub is behind' : p.autoPush ? 'Every change goes to GitHub' : 'GitHub sending is off') : 'Only on this computer'}</span>
     ${!PHONE && html`<div class="seg only-narrow">${[['talk', 'Talk'], ['side', 'Studio']].map(([k, t]) => html`<button aria-pressed=${S.narrow === k} onClick=${() => set({ narrow: k })}>${t}</button>`)}</div>
     <${Fuel} />
-    ${run ? html`<button class="btn small" onClick=${tryIt(() => P('play/stop'))}>Stop the game</button>` : null}
-    <button class="btn small main" disabled=${!p.commands.run && !p.commands.url && !p.commands.folder} title=${!p.commands.run && !p.commands.url && !p.commands.folder ? 'There is nothing to play yet' : ''} onClick=${() => play()}>Play the game</button>`}
+    ${run ? html`<button class="btn small" onClick=${tryIt(() => P('play/stop'))}>Stop preview</button>` : null}
+    <button class="btn small" onClick=${tryIt(() => P('project/folder'))}>Project folder</button>
+    ${(p.commands.run || p.commands.url || p.commands.folder) && html`<button class="btn small main" onClick=${() => play()}>Preview</button>`}`}
     ${p.paused ? html`<button class="btn small main" onClick=${tryIt(() => P('resume'))}>Continue</button>` : html`<button class="btn small" onClick=${tryIt(() => P('pause'))}>Pause everyone</button>`}
     ${!PHONE && html`<button class="btn small" onClick=${() => set({ dialog: 'settings' })}>Settings</button>`}
   </header>`;
@@ -673,12 +744,12 @@ function Light() {
 const OWN = /Electron/.test(navigator.userAgent);
 if (OWN) { const fit = () => document.documentElement.classList.toggle('full', outerWidth >= screen.availWidth && outerHeight >= screen.availHeight); document.documentElement.classList.add('own'); addEventListener('resize', fit); fit(); }
 
-const TABS = [['crew', 'Crew', Crew], ['plan', 'Plan', Plan], ['art', 'Art', Art], ['vision', 'Vision', Vision], ['history', 'History', History], ['tools', 'Tools', Tools]];
+const TABS = [['hall', 'Keep', Headquarters], ['crew', 'Crew', Crew], ['plan', 'Plan', Plan], ['art', 'Media', Art], ['vision', 'Vision', Vision], ['history', 'History', History], ['tools', 'Tools', Tools]];
 function App() {
   const [, tick] = useState(0); draw = () => tick((n) => n + 1);
   const p = S.project;
   useEffect(() => { const w = p?.feed.filter((f) => f.kind === 'ask' && f.status === 'open').length || 0; document.title = `${w ? `(${w}) ` : ''}${p ? `${p.name}, Director` : 'Director'}`; });
-  // The key for pointing at things in a running game. Only Director's own window can listen for it.
+  // The key for pointing at things in a preview. Only Director's own window can listen for it.
   const key = S.common?.settings.pointKey;
   useEffect(() => { if (window.desk?.key && key !== undefined) window.desk.key(key).then((ok) => set({ point: ok ? key : '', taken: !ok })); }, [key]);
   if (!S.common) return html`<div class="start"><p class="hint">${S.offline ? 'Director isn\'t running. Start it again to go on.' : 'Opening'}</p></div>`;
@@ -686,10 +757,9 @@ function App() {
   document.body.classList.toggle('live', !!live);
   const Pane = TABS.find((t) => t[0] === S.tab)[2];
   return html`${!p || S.dialog === 'start' ? html`<div class="grab"></div><${Start} />` : html`<div class="frame"><${Bar} />
-      <main class=${`room see-${S.narrow}`}><${Talk} />
+      <main class=${`room see-${S.narrow} ${S.tab === 'hall' ? 'in-keep' : ''}`}><${Talk} />
         <section class="side"><nav class="tabs" role="tablist">${TABS.map(([k, t]) => html`<button role="tab" aria-selected=${S.tab === k} onClick=${() => set({ tab: k })}>${t}</button>`)}</nav><div class="pane" role="tabpanel"><${Pane} key=${p.id + S.tab} /></div></section></main></div>`}
-    ${PHONE && p && html`<nav class="thumb" aria-label="Where to">${[['talk', 'Talk'], ['crew', 'Crew'], ['plan', 'Plan'], ['art', 'Art']].map(([k, t]) => { const here = k === 'talk' ? S.narrow === 'talk' : S.narrow === 'side' && S.tab === k; const n = k === 'crew' ? p.agents.filter((a) => a.status === 'working').length : 0; return html`<button aria-current=${here} onClick=${() => set(k === 'talk' ? { narrow: 'talk' } : { narrow: 'side', tab: k })}>${t}${n > 0 && html`<i>${n}</i>`}</button>`; })}</nav>`}
-    <div class=${`edge ${p?.paused || S.offline ? 'off' : ''}`}></div>
+    ${PHONE && p && html`<nav class="thumb" aria-label="Where to">${[['talk', 'Talk'], ['hall', 'Keep'], ['crew', 'Crew'], ['plan', 'Plan'], ['art', 'Media']].map(([k, t]) => { const here = k === 'talk' ? S.narrow === 'talk' : S.narrow === 'side' && S.tab === k; const n = k === 'crew' ? p.agents.filter((a) => a.status === 'working').length : 0; return html`<button aria-current=${here} onClick=${() => set(k === 'talk' ? { narrow: 'talk' } : { narrow: 'side', tab: k })}>${t}${n > 0 && html`<i>${n}</i>`}</button>`; })}</nav>`}
     ${S.dialog === 'settings' && html`<${Settings} />`}${S.dialog === 'cloud' && p && html`<${Cloud} />`}${S.dialog === 'model' && html`<${ModelPicker} />`}${S.dialog === 'phone' && html`<${PhoneSetup} />`}${S.dialog === 'usage' && html`<${Usage} />`}${S.light && html`<${Light} />`}
     ${S.offline && html`<div class="toast">${PHONE ? 'Your computer can\'t be reached. Check that Tailscale is on here and that the computer is running.' : 'Director isn\'t running. Start it again to go on.'}</div>`}${S.signin && !S.offline && html`<div class="toast signin" role="status"><span>Finish signing in to ${S.signin.name} in your browser.</span><button class="btn small" onClick=${() => openLink(S.signin.url)}>Open the page again</button><button class="btn small bare" onClick=${() => api('tools/cancel', { id: S.signin.id })}>Cancel</button></div>`}${S.toast && !S.signin && !S.offline && html`<div class="toast" role="status">${S.toast}</div>`}`;
 }
@@ -704,6 +774,5 @@ if (PHONE) {
   for (const k of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(k, here, { passive: true });
 }
 render(html`<${App} />`, document.getElementById('app'));
-if (!PHONE) startBackdrop();
 listen();
 api('state').then((c) => { S.common = c; let id; try { id = localStorage.getItem('last'); } catch {} const asked = new URLSearchParams(location.search).get('game'); if (asked) { id = asked; history.replaceState(null, '', '/'); } if (PHONE && !id && c.projects.length === 1) id = c.projects[0].id; if (id && c.projects.some((x) => x.id === id && !x.missing)) openProject(id); else draw(); }).catch(() => {});

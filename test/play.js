@@ -15,7 +15,7 @@ assert.equal(s.s.inbox.length, 0, 'a new game has nothing to catch up on'); cons
 const rhea = await crew('Rhea'), vik = await crew('Viktor'), tool = (a, n, x) => s.mcpTools(a && a.id).find((t) => t.name === n).run(x), seen = (a) => s.agentView(a).playable;
 
 await test('an agent says how to play their work, and it opens straight from the files', async () => {
-  assert.equal(seen(rhea), false); await assert.rejects(api('play', { agent: rhea.id }), /nothing to play yet/);
+  assert.equal(seen(rhea), false); await assert.rejects(api('play', { agent: rhea.id }), /nothing to preview yet/);
   assert.throws(() => tool(rhea, 'ready_to_play', { folder: 'nope' }), /no folder nope/); assert.throws(() => tool(rhea, 'ready_to_play', { folder: '..' }), /no folder/); assert.throws(() => tool(rhea, 'ready_to_play', { open: '/x' }), /folder or a command/);
   tool(rhea, 'ready_to_play', { folder: 'game', open: 'http://localhost:8080/vista/?a=1', how: 'WASD walks' }); assert.equal(seen(rhea), true); assert.equal(rhea.play.open, '/vista/?a=1');
   const { url } = await api('play', { agent: rhea.id }); assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/vista\/\?a=1$/); assert.equal((await raw(url)).text, 'Rhea vista');
@@ -29,7 +29,7 @@ await test('the files are safe: nothing outside the folder, no other names, neve
   if (process.platform !== 'win32') { fs.symlinkSync(path.join(dir, 'secret.txt'), path.join(rhea.dir, 'game/link.txt')); assert.equal((await raw(`${b}/link.txt`)).status, 404); fs.rmSync(path.join(rhea.dir, 'game/link.txt')); }
 });
 await test('the Director gives a card with a button; the window can only press it', async () => {
-  assert.throws(() => tool(null, 'let_user_play', { title: 'x', agent: 'Viktor' }), /Say how to play/); assert.throws(() => tool(null, 'let_user_play', { title: 'x', folder: 'nope' }), /no folder nope in the game/);
+  assert.throws(() => tool(null, 'let_user_play', { title: 'x', agent: 'Viktor' }), /Say how to preview/); assert.throws(() => tool(null, 'let_user_play', { title: 'x', folder: 'nope' }), /no folder nope in the project/);
   tool(null, 'let_user_play', { title: 'Rhea\'s shrine', message: 'Look at the snow.', agent: 'Rhea' }); const r = s.s.feed.at(-1); assert.equal(r.type, 'play'); assert.equal(r.status, 'shown', 'it never blocks the Director'); assert.equal(r.how, 'WASD walks'); assert.equal(r.way.open, '/vista/?a=1');
   tool(null, 'let_user_play', { title: 'Viktor\'s', agent: 'Viktor', folder: 'game', open: '/vista/' }); const c = s.s.feed.at(-1);
   await assert.rejects(api('play', { card: 'x', way: { command: 'echo no' } }), /gone/); assert.equal((await raw((await api('play', { card: c.id, way: { command: 'echo no' } })).url)).text, 'Viktor vista'); assert.equal((await raw((await api('play', { card: r.id })).url)).text, 'Rhea vista');
@@ -46,9 +46,9 @@ await test('pointing: the Director gets the pictures, the words and exactly whic
   await api('play', { agent: rhea.id }); const a = await api('point/about'); assert.equal(a.played[0].name, "Rhea's work"); assert.equal(a.played[0].project, 'g'); assert.equal(a.project.id, 'g');
   s.s.inbox.length = 0; await api('point', { key: a.played[0].key, text: ' snow looks flat ', picture: pic, close: pic }); const i = s.s.inbox[0], f = s.s.feed.at(-1), head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: rhea.dir, encoding: 'utf8' }).slice(0, 10);
   assert.equal(i.from, 'user'); assert.match(i.text, /^snow looks flat\n/); assert.ok(i.text.includes(`the unmerged work of Rhea (Renderer), in ${rhea.dir}`) && i.text.includes(head) && i.text.includes('/vista/?a=1')); assert.equal(i.images.length, 2); assert.equal(fs.readFileSync(i.images[0], 'utf8'), 'picture');
-  assert.equal(f.kind, 'user'); assert.equal(f.text, 'snow looks flat'); assert.equal(f.about, "Playing Rhea's work"); assert.equal(f.images.length, 1); await assert.rejects(api('point', { text: 'x' }), /picture is missing/);
-  await api('play', { agent: vik.id }); const w = (await api('point/about')).played; assert.deepEqual(w.map((x) => x.name), ["Viktor's work", "Rhea's work"], 'the latest first'); await api('point', { key: w[1].key, picture: pic }); assert.match(s.s.inbox.at(-1).text, /^\(no words, only the marks\)[\s\S]*playing Rhea's work/);
-  await api('point', { inside: true, text: 'here', picture: pic }); assert.match(s.s.inbox.at(-1).text, /own window, not at a game/); s.preview.stopAll(); assert.deepEqual((await api('point/about')).played, []); await api('point', { text: 'here', picture: pic }); assert.match(s.s.inbox.at(-1).text, /Nothing was started from Director/);
+  assert.equal(f.kind, 'user'); assert.equal(f.text, 'snow looks flat'); assert.equal(f.about, "Previewing Rhea's work"); assert.equal(f.images.length, 1); await assert.rejects(api('point', { text: 'x' }), /picture is missing/);
+  await api('play', { agent: vik.id }); const w = (await api('point/about')).played; assert.deepEqual(w.map((x) => x.name), ["Viktor's work", "Rhea's work"], 'the latest first'); await api('point', { key: w[1].key, picture: pic }); assert.match(s.s.inbox.at(-1).text, /^\(no words, only the marks\)[\s\S]*previewing Rhea's work/);
+  await api('point', { inside: true, text: 'here', picture: pic }); assert.match(s.s.inbox.at(-1).text, /own window, outside the preview/); s.preview.stopAll(); assert.deepEqual((await api('point/about')).played, []); await api('point', { text: 'here', picture: pic }); assert.match(s.s.inbox.at(-1).text, /Nothing was started from Director/);
   await api('settings', { pointKey: 'F9' }); assert.equal(hub.settings.pointKey, 'F9'); await api('settings', { pointKey: 'Alt+F4' }); assert.equal(hub.settings.pointKey, 'F9');
 });
 await test('merged work still has its button and plays in the game itself; people who left have none', async () => {

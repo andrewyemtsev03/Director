@@ -171,14 +171,14 @@ class Hub {
   }
   async addProject({ mode, name, folder, url, idea }) {
     await this.checked;
-    if (!this.helpers?.git) throw new Error('Git is needed to keep every version of your game. Install it from https://git-scm.com and restart Director.');
+    if (!this.helpers?.git) throw new Error('Git is needed to keep every version of your project. Install it from https://git-scm.com and restart Director.');
     let dir = String(folder || '').trim().replace(/^"|"$/g, '');
     if (!dir) throw new Error('Choose a folder.');
     if (!path.isAbsolute(dir)) throw new Error('Give the full path of the folder.');
     if (mode === 'new' || mode === 'clone') {
       if (mode === 'clone') { if (!/^(https:\/\/|git@|ssh:\/\/)/.test(url || '')) throw new Error('Paste the full GitHub address, starting with https://'); name ||= url.split(/[/:]/).pop().replace(/\.git$/, ''); }
-      if (!name?.trim()) throw new Error('Give the game a name.');
-      const safe = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '') || 'Game';
+      if (!name?.trim()) throw new Error('Give the project a name.');
+      const safe = name.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '') || 'Project';
       dir = path.join(dir, safe);
       if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} already exists and isn't empty. Pick another name, or open it as an existing project.`);
       if (mode === 'clone') await G.clone(url.trim(), dir); else await G.init(dir);
@@ -213,7 +213,7 @@ const publicTool = ({ env, headers, auth, ...t }) => ({ ...t, ...(auth ? { signe
 
 // ---------------------------------------------------------------- what the window can ask for
 
-// A picture sent by the window, kept with the game's other pictures.
+// A picture sent by the window, kept with the project's other pictures.
 function keep(s, data) {
   const m = /^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/s.exec(data || ''); if (!m) return null;
   const f = path.join(s.media, `yours-${Date.now()}-${newId(4)}.${m[1].replace('jpeg', 'jpg')}`);
@@ -226,7 +226,7 @@ function api(hub) {
     'engines/check': () => hub.refreshEngines(),
     'engines/signin': (b) => { if (!ENGINES[b.engine]) throw new Error('Unknown.'); P.openTerminal(ENGINES[b.engine].signIn); },
     'models': async () => ({ claude: await listModels('claude'), codex: await listModels('codex') }),
-    // Who directs, and on which model. Counts from the Director's next step, in every open game.
+    // Who directs, and on which model. Counts from the Director's next step, in every open project.
     'director/model': async (b) => {
       if (!ENGINES[b.engine]) throw new Error('Unknown.');
       hub.setDirector(b.engine, b.model);
@@ -290,7 +290,7 @@ function api(hub) {
     'project/cloud/text': async (b) => ({ text: cloudTask((await st(b)).s.name) }),
     'project/cloud/save': async (b) => {
       const s = await st(b);
-      if (!onGitHub(s.s.remote)) throw new Error('The cloud gets your game from GitHub, so put it on GitHub first.');
+      if (!onGitHub(s.s.remote)) throw new Error('The cloud gets your project from GitHub, so put it on GitHub first.');
       if (hub.settings.apiKeys) throw new Error('The cloud works with your Claude plan. Turn off "Pay with API keys" first.');
       const old = hub.store.cloud[s.id], url = checkAddress(b.url || old?.url), token = String(b.token || '').trim() || old?.token;
       if (!/^sk-ant-\S{10,}$/.test(token || '')) throw new Error('That is not a token of a cloud task. It starts with sk-ant-.');
@@ -301,9 +301,9 @@ function api(hub) {
     'project/cloud/remove': async (b) => { const s = await st(b); delete hub.store.cloud[s.id]; hub.store.save(); s.s.cloud = null; s.changed(); },
     'project/push': async (b) => { const r = await (await st(b)).push(); if (!r.ok) throw new Error(r.error); },
     'project/history': async (b) => G.log((await st(b)).path, 60),
-    'project/undo': async (b) => { const s = await st(b); const c = (await G.log(s.path, 200)).find((x) => x.sha === b.sha); const message = await s.mcpTools(null).find((t) => t.name === 'undo_merge').run({ commit: b.sha }); s.tell(`[studio] The user took this change out of the game themselves, from the history: "${c?.subject || b.sha.slice(0, 7)}". ${message}\nDon't put it back unless they ask.`); return { message: 'That change is out of the game.' }; },
+    'project/undo': async (b) => { const s = await st(b); const c = (await G.log(s.path, 200)).find((x) => x.sha === b.sha); const message = await s.mcpTools(null).find((t) => t.name === 'undo_merge').run({ commit: b.sha }); s.tell(`[studio] The user took this change out of the project themselves, from the history: "${c?.subject || b.sha.slice(0, 7)}". ${message}\nDon't put it back unless they ask.`); return { message: 'That change is out of the project.' }; },
     'project/folder': async (b) => P.openFolder((await st(b)).path),
-    // Pointing at something in a running game (see point.js): what may be on the screen, and what they marked.
+    // Pointing at something in a preview (see point.js): what may be on the screen, and what they marked.
     'point/about': () => {
       const open = [...hub.studios.values()].filter((s) => !s.closed), l = open.flatMap((s) => s.preview.played().map((r) => ({ ...r, project: s.id, game: s.s.name }))).sort((x, y) => y.at - x.at);
       const last = hub.store.projects.filter((p) => open.some((s) => s.id === p.id)).sort((x, y) => (y.opened || 0) - (x.opened || 0))[0];

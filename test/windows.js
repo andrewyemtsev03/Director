@@ -13,7 +13,12 @@ await step('Claude CLI answers', async () => { const c = await E.checkEngine('cl
 await step('ChatGPT CLI answers', async () => { const c = await E.checkEngine('codex'); assert.ok(c.version, JSON.stringify(c)); return `${c.version}, signed in: ${c.signedIn}`; });
 let used = 0; const mcp = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => handleMcp(q, r, b, { name: 'studio', tools: [{ name: 'recruit', description: 'studio recruit', input: { x: { type: 'string' } }, run: () => { used++; return 'hired'; } }] })); });
 await new Promise((r) => mcp.listen(0, '127.0.0.1', r));
-const mock = await startMock(async (c) => { const last = c.log.at(-1); if (last?.role === 'result') return { text: `Fine: ${last.text}` }; return { calls: [c.engine === 'claude' ? { name: 'mcp__studio__recruit', args: { x: 'a "quoted" b' } } : { name: 'recruit', namespace: 'mcp__studio', args: { x: 'q' } }] }; });
+const mock = await startMock(async (c) => {
+  // Claude can append a reminder to tool results. A reminder isn't a new request.
+  const last = c.log.findLast((m) => m.role !== 'system' && !(m.role === 'user' && /^\s*<system-reminder>/.test(m.text)));
+  if (last?.role === 'result') return { text: `Fine: ${last.text}` };
+  return { calls: [c.engine === 'claude' ? { name: 'mcp__studio__recruit', args: { x: 'a "quoted" b' } } : { name: 'recruit', namespace: 'mcp__studio', args: { x: 'q' } }] };
+});
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${mock.port}`;
 fs.writeFileSync(path.join(process.env.CODEX_HOME, 'config.toml'), `model = "gpt-5.5"\nmodel_provider = "mock"\n[model_providers.mock]\nname = "mock"\nbase_url = "http://127.0.0.1:${mock.port}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n`);
 const work = path.join(root, 'my game'); fs.mkdirSync(work);

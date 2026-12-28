@@ -1,4 +1,4 @@
-// Runs the game: for the Play button, and for the Director's own look at it.
+// Runs the project for the Preview button, and for the Director's own look at it.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import * as G from './git.js';
 const ADDRESS = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d+)?[^\s"'<>)\]]*/i;
 const plain = (s) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
 
-// How to play something: the files of a browser game (folder), or a command. open is the page in it, how the controls.
+// How to preview something: static web files (folder), or a command. open is the page in it, how the controls.
 export function howToPlay(x) {
   x ||= {};
   const t = (v, n) => String(v ?? '').trim().slice(0, n), out = { folder: t(x.folder, 300), command: t(x.command, 1000), open: t(x.open, 500), how: t(x.how, 400) };
@@ -24,7 +24,7 @@ export class Preview {
   // Programs that would be cut off by closing. Folders are open at no cost.
   get busy() { return [...this.runs.values()].some((r) => r.child); }
 
-  // Without a way of its own, an agent's version plays the way they said, or the way the whole game does.
+  // Without a way of its own, an agent's version plays the way they said, or the way the whole project does.
   wayFor(agent, way) { const w = howToPlay(way), own = agent?.play || {}, all = this.st.s.commands; return w.folder || w.command ? w : own.folder || own.command ? { ...own, ...w } : { ...(all.folder ? howToPlay({ folder: all.folder, open: all.open }) : all.run ? { command: all.run } : all.url && !agent ? { url: all.url } : {}), ...(own.open ? { open: own.open } : {}), ...w }; }
   can(agent) { const w = this.wayFor(agent); return !!(w.folder || w.command || w.url) && (!agent || fs.existsSync(agent.dir)); }
 
@@ -33,24 +33,24 @@ export class Preview {
     const k = agent?.id || 'main', now = this.opening.get(k); if (now) return now;
     const p = this.start(agent, given).finally(() => this.opening.delete(k)); this.opening.set(k, p); return p;
   }
-  // Merged work is played in the game itself, still the way its maker said.
+  // Merged work is played in the project itself, still the way its maker said.
   async start(agent, given) {
     const from = agent;
-    if (agent && (agent.status === 'merged' || agent.workspace !== 'own_copy' || !fs.existsSync(agent.dir))) { given ||= agent.play; if (!given) throw new Error('That work is already part of the game. Use Play the game on top.'); agent = null; }
+    if (agent && (agent.status === 'merged' || agent.workspace !== 'own_copy' || !fs.existsSync(agent.dir))) { given ||= agent.play; if (!given) throw new Error('That work is now in the project. Use Preview at the top.'); agent = null; }
     const key = from ? from.id : 'main', dir = agent ? agent.dir : this.st.path, way = this.wayFor(agent, given), id = JSON.stringify([way, dir]), old = this.runs.get(key);
     if (old && old.id !== id) this.stop(key);
     else if (old && old.status === 'running') { this.last = key; old.at = Date.now(); return old; }
     else if (old && old.status === 'starting') return old.ready;
-    if (!way.folder && !way.command && !way.url) throw new Error('There is nothing to play yet. The Director sets this up as soon as the game can run.');
+    if (!way.folder && !way.command && !way.url) throw new Error('There is nothing to preview yet. The Director can set up a preview for runnable projects.');
     if (agent) await this.st.prepare(agent);
-    const run = { id, status: 'starting', url: null, error: null, out: '', name: agent ? `${agent.name}'s work` : 'The game', agent: agent?.id || null, from: from?.id || null, open: way.open, dir, at: Date.now() };
+    const run = { id, status: 'starting', url: null, error: null, out: '', name: agent ? `${agent.name}'s work` : 'Main project', agent: agent?.id || null, from: from?.id || null, open: way.open, dir, at: Date.now() };
     run.version = await G.head(dir).then((h) => h.slice(0, 10)).catch(() => null);
     this.runs.set(key, run); this.last = key;
     const page = (base) => { try { return way.open ? new URL(way.open.replace(/^\/+/, '/'), base).href : base; } catch { return base; } };
     if (way.url) { run.url = page(way.url); run.status = 'running'; this.st.changed(); return run; }
     if (way.folder) {
       const root = path.resolve(dir, way.folder), rel = path.relative(dir, root);
-      try { if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('The folder has to be inside the game.'); if (!fs.existsSync(root)) throw new Error(`There is no folder ${way.folder} in ${run.name.toLowerCase()}.`); run.files = await serveFolder(root, `${this.st.id}/${key}`); }
+      try { if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('The folder has to be inside the project.'); if (!fs.existsSync(root)) throw new Error(`There is no folder ${way.folder} in ${run.name.toLowerCase()}.`); run.files = await serveFolder(root, `${this.st.id}/${key}`); }
       catch (e) { this.runs.delete(key); throw e; }
       run.url = page(run.files.url); run.status = 'running'; this.st.changed(); return run;
     }
@@ -70,7 +70,7 @@ export class Preview {
         const early = run.status === 'starting';
         run.status = early && code ? 'failed' : 'stopped'; run.child = null;
         run.error = code && early ? run.out.trim().split('\n').slice(-8).join('\n') || `It closed with code ${code}.` : null;
-        settle(() => (early && code ? reject(new Error(`The game didn't start:\n${run.error}`)) : resolve(run)));
+        settle(() => (early && code ? reject(new Error(`The preview didn't start:\n${run.error}`)) : resolve(run)));
       });
     });
     run.ready.catch(() => {});
@@ -90,15 +90,15 @@ export class Preview {
     const key = agent ? agent.id : 'main';
     const had = this.runs.get(key)?.status === 'running';
     const last = this.last, run = await this.play(agent); this.last = last;
-    if (!run.url) throw new Error('This game does not run in a browser. Send a tester instead.');
+    if (!run.url) throw new Error('This project does not run in a browser. Send a tester instead.');
     const url = page ? new URL(page, run.url).href : run.url;
     const file = path.join(this.st.media, `game-${Date.now()}.png`);
-    try { const errors = await shoot(browser, url, file, Math.min(Math.max(wait, 1), 60)); this.st.addMedia(file, { label: agent ? `${agent.name}'s version` : 'The game', title: 'Looking at the game', kind: 'screenshot' }); return { file, errors }; }
+    try { const errors = await shoot(browser, url, file, Math.min(Math.max(wait, 1), 60)); this.st.addMedia(file, { label: agent ? `${agent.name}'s version` : 'Main project', title: 'Project preview', kind: 'screenshot' }); return { file, errors }; }
     finally { if (!had) this.stop(key); }
   }
 }
 
-// Drives a hidden browser over its debugging port, so the game runs in real time and its errors can be read.
+// Drives a hidden browser over its debugging port, so the project runs in real time and its errors can be read.
 export async function shoot(browser, url, file, wait) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'director-look-'));
   const child = spawn(browser, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1600,900', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--no-default-browser-check',
@@ -119,7 +119,7 @@ export async function shoot(browser, url, file, wait) {
     await c.send('Page.enable'); await c.send('Runtime.enable'); await c.send('Log.enable');
     await c.send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(new URL('./fake-lock.js', import.meta.url), 'utf8') });
     const nav = await c.send('Page.navigate', { url });
-    if (nav.errorText) throw new Error(`The game's address didn't answer (${nav.errorText}).`);
+    if (nav.errorText) throw new Error(`The preview address didn't answer (${nav.errorText}).`);
     await sleep(wait * 1000);
     const shot = await c.send('Page.captureScreenshot', { format: 'png' }, 60000);
     fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));

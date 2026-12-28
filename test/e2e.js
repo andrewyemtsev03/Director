@@ -138,7 +138,7 @@ try {
   await post('answer', { project: id, id: show.id, answer: { marks: { 0: 'yes', 1: 'no' }, note: 'bigger bell' } });
   const said = await wait('art saved', () => s.s.feed.find((f) => f.kind === 'director' && /LOOK:/.test(f.text)), 60000);
   assert.ok(fs.existsSync(path.join(dir, 'design/approved/hero.png')));
-  assert.match(said.text, /Picture of the running game/); assert.match(said.text, /boom-error/); assert.match(said.text, /Passed/);
+  assert.match(said.text, /Picture of the preview/); assert.match(said.text, /boom-error/); assert.match(said.text, /Passed/);
   assert.equal(s.preview.runs.size, 0);
   pass('pictures were painted, picked and saved; the Director looked at the running game and saw its error');
 

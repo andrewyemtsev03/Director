@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'director cloud '));
-fs.writeFileSync(path.join(root, 'gitconfig'), '[user]\n name=T\n email=t@t\n[init]\n defaultBranch=main\n');
+fs.writeFileSync(path.join(root, 'gitconfig'), '[core]\n autocrlf=false\n[user]\n name=T\n email=t@t\n[init]\n defaultBranch=main\n');
 Object.assign(process.env, { DIRECTOR_NO_BROWSER: '1', DIRECTOR_DATA: path.join(root, 'data'), GIT_CONFIG_GLOBAL: path.join(root, 'gitconfig'), DIRECTOR_CLOUD_POLL: '150', DIRECTOR_CLOUD_MINUTE: '1000000', DIRECTOR_RETRY_MS: '200', DIRECTOR_CLOUD_TEST_MS: '20000' });
 const sh = (dir, ...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const wait = async (f, what = 'something', ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms;) { const r = await f(); if (r) return r; await new Promise((k) => setTimeout(k, 50)); } throw new Error(`Timed out waiting for ${what}`); };

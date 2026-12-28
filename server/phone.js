@@ -105,7 +105,7 @@ export class Phone {
       const t = req.method === 'POST' ? new URLSearchParams(await read(req, 2000)).get('t') : url.searchParams.get('t');
       if (!this.code || this.code.until < Date.now() || !same(this.code.hash, hash(t || ''))) return no(410, '<h1>This code is used up</h1><p>Director on your computer shows a new one, under Settings, On your phone.</p>');
       // The button matters: some camera apps open a link just to preview it, and that must not use up the code.
-      if (req.method !== 'POST') return no(200, `<h1>Connect this phone?</h1><p>It can then talk to your Director, answer its questions and see your games.</p><form method="post" action="/pair"><input type="hidden" name="t" value="${t.replace(/[^\w-]/g, '')}"><button>Connect</button></form>`);
+      if (req.method !== 'POST') return no(200, `<h1>Connect this phone?</h1><p>It can then talk to your Director, answer its questions and see your projects.</p><form method="post" action="/pair"><input type="hidden" name="t" value="${t.replace(/[^\w-]/g, '')}"><button>Connect</button></form>`);
       this.code = null; const secret = crypto.randomBytes(32).toString('base64url');
       this.data.devices.push({ id: newId(8), hash: hash(secret), name: nameOf(req.headers['user-agent']), added: Date.now(), seen: Date.now() });
       this.save(); this.hub.tellAll(); return login(secret, '/');
@@ -134,7 +134,7 @@ export class Phone {
   // Something for the user. While they sit at the computer the phone stays quiet; if it's still open when they've left, it speaks up.
   news(studio, item) {
     if (!this.on || !(this.data.devices || []).some((d) => d.sub)) return;
-    const title = item.type === 'play' ? 'Ready to play' : item.kind === 'ask' ? 'The Director asks' : item.kind === 'problem' ? 'Something is stuck' : 'The Director is done for now';
+    const title = item.type === 'play' ? 'Ready to preview' : item.kind === 'ask' ? 'The Director asks' : item.kind === 'problem' ? 'Something is stuck' : 'The Director is done for now';
     const text = item.title || item.text || '', open = () => item.kind !== 'ask' || item.type === 'play' || item.status === 'open';
     const go = () => { if (open()) this.send({ title: `${title}, ${studio.s.name}`, body: text.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 240), project: studio.id, tag: item.id }).catch(() => {}); };
     const wait = Number(process.env.DIRECTOR_PHONE_WAIT || 150000), here = () => Date.now() - this.atPc < wait;

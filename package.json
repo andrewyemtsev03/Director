@@ -1,10 +1,10 @@
 {
   "name": "director",
-  "version": "2.0.3",
-  "description": "Talk to one Director. It runs the whole crew of AI agents that builds your game.",
+  "version": "2.1.0",
+  "description": "Brief one Director and follow a crew of AI agents as they work on your project.",
   "type": "module",
   "main": "server/main.js",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node server/main.js", "test": "node test/units.js && node test/safety.js && node test/signin.js && node test/phone.js && node test/play.js && node test/limits.js && node test/cloud.js && node test/e2e.js && node test/windows.js" },
+  "scripts": { "start": "node server/main.js", "test:ui": "node test/crew-ui.js", "test": "node test/units.js && node test/safety.js && node test/signin.js && node test/phone.js && node test/play.js && node test/limits.js && node test/cloud.js && node test/e2e.js && node test/windows.js" },
   "private": true
 }

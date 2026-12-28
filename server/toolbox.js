@@ -1,4 +1,4 @@
-// Game tools the crew can use: a ready list, your own additions, and ones already set up on this computer.
+// Project tools the crew can use: a ready list, your own additions, and ones already set up on this computer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +8,8 @@ const unityRelay = isWin ? path.join(home, '.unity', 'relay', 'relay_win.exe')
   : isMac ? path.join(home, '.unity/relay/relay_mac_arm64.app/Contents/MacOS/relay_mac_arm64') : path.join(home, '.unity/relay/relay_linux');
 
 export const CATALOG = [
-  { id: 'playwright', name: 'Browser playtesting', group: 'Test', about: 'Plays browser games like a person would: opens them, presses keys, takes screenshots.', command: 'npx', args: ['-y', '@playwright/mcp@latest', '--isolated', ...(isWin ? ['--browser', 'msedge'] : [])], help: 'https://github.com/microsoft/playwright-mcp' },
-  { id: 'chrome-devtools', name: 'Chrome DevTools', group: 'Test', about: 'Finds errors and slow frames in browser games.', command: 'npx', args: ['-y', 'chrome-devtools-mcp@latest', '--isolated'], help: 'https://github.com/ChromeDevTools/chrome-devtools-mcp' },
+  { id: 'playwright', name: 'Browser testing', group: 'Test', about: 'Tests websites, apps and browser games using clicks, keys and screenshots.', command: 'npx', args: ['-y', '@playwright/mcp@latest', '--isolated', ...(isWin ? ['--browser', 'msedge'] : [])], help: 'https://github.com/microsoft/playwright-mcp' },
+  { id: 'chrome-devtools', name: 'Chrome DevTools', group: 'Test', about: 'Finds errors and performance issues in web projects.', command: 'npx', args: ['-y', 'chrome-devtools-mcp@latest', '--isolated'], help: 'https://github.com/ChromeDevTools/chrome-devtools-mcp' },
   { id: 'unreal', name: 'Unreal Engine', group: 'Engine', about: 'Builds inside the open Unreal Editor.', url: 'http://127.0.0.1:8000/mcp', before: 'Needs Unreal Engine 5.8 or newer. Turn on the Unreal MCP plugin and keep the editor open.', oneFolder: true, help: 'https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-mcp-in-unreal-editor' },
   { id: 'unity', name: 'Unity', group: 'Engine', about: 'Builds inside the open Unity Editor.', command: unityRelay, args: ['--mcp'], before: 'Needs Unity 6 with the AI Assistant package. Open your project in Unity once before you connect.', oneFolder: true, help: 'https://docs.unity3d.com/Packages/com.unity.ai.assistant@2.6/manual/integration/unity-mcp-get-started.html' },
   { id: 'godot', name: 'Godot', group: 'Engine', about: 'Runs Godot projects and reads their errors.', command: 'npx', args: ['-y', '@coding-solo/godot-mcp'], fields: [{ key: 'GODOT_PATH', label: 'Path to the Godot program', optional: true }], help: 'https://github.com/Coding-Solo/godot-mcp' },

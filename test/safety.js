@@ -7,7 +7,9 @@ import { execFileSync } from 'node:child_process';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'director safety '));
 process.env.DIRECTOR_DATA = path.join(root, 'data');
-process.env.GIT_CONFIG_GLOBAL = path.join(root, 'gitconfig'); fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
+process.env.GIT_CONFIG_GLOBAL = path.join(root, 'gitconfig');
+// Keep fixture bytes stable on Windows even if system Git converts line endings.
+fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[core]\n autocrlf=false\n');
 const { Studio } = await import('../server/studio.js'); const G = await import('../server/git.js'); const { Store } = await import('../server/store.js');
 
 const store = new Store();
@@ -31,6 +33,30 @@ let bad = 0;
 const only = process.env.ONLY;
 const test = async (name, f) => { if (only && !name.includes(only)) return; try { await f(); console.log(`  ok  ${name}`); } catch (e) { bad++; console.log(`  XX  ${name}: ${String(e.stack || e).slice(0, 700)}`); } };
 const BIN = (x) => Buffer.from([0, 1, 2, 0, x]);
+
+await test('a written report goes through independent review and merge without a preview or build', async () => {
+  const { crewProgress } = await import('../web/progress.js');
+  const s = await game();
+  s.begin('Prepare a visitor guide');
+  assert.match(s.s.inbox.at(-1).text, /described their project/);
+  const writer = await hire(s, 'Lena');
+  write(writer.dir, 'guide.md', '# Visitor guide');
+  await s.settle(writer, { ok: true, text: 'Drafted guide.md' });
+  assert.equal(writer.status, 'delivered');
+  assert.equal(read(s.path, 'guide.md'), null);
+  const reviewer = s.recruit({ name: 'Noor', role: 'Editor', brief: 'Check guide.md', inside_agent: 'Lena' });
+  assert.equal(read(reviewer.dir, 'guide.md'), '# Visitor guide');
+  await s.settle(reviewer, { ok: true, text: 'Checked the heading' });
+  assert.equal(crewProgress(s.view().agents).xp, 10);
+  await use(s, 'merge_work', { agent: 'Lena', summary: 'Visitor guide' });
+  assert.equal(read(s.path, 'guide.md'), '# Visitor guide');
+  assert.ok(!s.view().agents.some((a) => a.playable));
+  assert.equal(crewProgress(s.view().agents).xp, 35);
+  await s.close();
+  const restored = new Studio(hub, { id: s.id, path: s.path, name: 'Visitor guide' });
+  assert.equal(crewProgress(restored.view().agents).xp, 35);
+  await restored.close();
+});
 
 async function clash() {
   const s = await game(async (d) => { write(d, 'hero.glb', BIN(1)); write(d, 'old.png', BIN(1)); await G.commitAll(d, 'art'); });
@@ -229,12 +255,17 @@ await test('merging despite a failed check needs a reason, and the user sees it'
 await test('temp files of the crew go away, and nothing else does', async () => {
   const T = await import('../server/temp.js'); const s = await game(), a = await hire(s, 'Ann'), b = await hire(s, 'Bob'), dir = T.tempOf(s.id, a.id), on = (p) => fs.existsSync(path.join(dir, p));
   assert.ok(T.tempEnv(dir).TEMP.startsWith(store.dir)); const profile = (p) => write(dir, `${p}/Local State`, '{}');
-  profile('run-1'); profile('vista/run-2'); profile('open'); fs.symlinkSync(`host-${process.pid}`, path.join(dir, 'open', 'SingletonLock')); write(dir, 'notes/plan.txt', 'keep'); write(dir, 'claude/tasks/out.txt', 'keep');
+  profile('run-1'); profile('vista/run-2'); profile('open');
+  // Windows junctions preserve the lock's PID suffix without requiring admin rights.
+  const lock = path.join(dir, 'open', 'SingletonLock'), target = path.join(root, `host-${process.pid}`);
+  fs.mkdirSync(target);
+  fs.symlinkSync(target, lock, 'junction');
+  write(dir, 'notes/plan.txt', 'keep'); write(dir, 'claude/tasks/out.txt', 'keep');
   const mine = path.join(root, 'mine'); write(mine, 'Local State', '{}'); fs.symlinkSync(mine, path.join(dir, 'link'), 'junction');
   assert.equal(await T.dropProfiles(dir), 2); assert.ok(!on('run-1') && !on('vista/run-2') && on('open') && on('notes/plan.txt') && on('claude/tasks/out.txt'));
   a.status = 'merged'; a.mergedAt = Date.now(); await s.sweepTemp(); assert.ok(on('notes/plan.txt'), 'just finished: kept');
   a.mergedAt = Date.now() - 2 * 864e5; await s.sweepTemp(); assert.ok(on('open') && on('notes/plan.txt'), 'a browser is still open');
-  fs.rmSync(path.join(dir, 'open', 'SingletonLock')); T.tempEnv(T.tempOf(s.id, b.id)); T.tempEnv(T.tempOf(s.id, 'gone')); await s.sweepTemp();
+  fs.unlinkSync(lock); T.tempEnv(T.tempOf(s.id, b.id)); T.tempEnv(T.tempOf(s.id, 'gone')); await s.sweepTemp();
   assert.ok(!fs.existsSync(dir) && !fs.existsSync(T.tempOf(s.id, 'gone')) && fs.existsSync(T.tempOf(s.id, b.id))); assert.ok(fs.existsSync(path.join(mine, 'Local State')), 'links are never followed');
   await assert.rejects(T.dropAll(root), /Not one of/); await assert.rejects(T.dropAll(path.dirname(T.tempOf('x'))), /Not one of/);
   const r = await s.shell(`node -e "const f=require('fs'),o=require('os');f.mkdtempSync(o.tmpdir()+'/pw-');console.log(o.tmpdir())"`, { cwd: s.path }); assert.match(r.out, /test-/); await wait(() => !fs.existsSync(r.out.trim()));
