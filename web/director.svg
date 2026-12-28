@@ -1,46 +1,207 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 488" width="488" height="488">
+<svg xmlns="http://www.w3.org/2000/svg" width="488" height="488" viewBox="0 0 488 488">
   <title>Director AI</title>
+  <style>
+    @media (max-width: 96px) {
+      .glint { stroke-width: 4; opacity: .72; }
+      .bloom { stroke-width: 10; opacity: .7; }
+    }
+  </style>
   <defs>
-    <linearGradient id="rear" x1="0" y1="0" x2=".55" y2="1">
-      <stop stop-color="#e7baff"/><stop offset=".36" stop-color="#913bd9"/><stop offset=".68" stop-color="#461681"/><stop offset="1" stop-color="#210842"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#f5d6ff"/><stop offset=".32" stop-color="#db91ff"/><stop offset=".85" stop-color="#823cce" stop-opacity=".18"/><stop offset="1" stop-color="#884ede" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="base" x1=".3" y1="1" x2=".6" y2="0">
-      <stop stop-color="#190532" stop-opacity="0"/><stop offset=".26" stop-color="#1b073c" stop-opacity=".8"/><stop offset=".62" stop-color="#371064"/><stop offset="1" stop-color="#6618a9"/>
-    </linearGradient>
-    <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="172" y1="169" x2="231" y2="309">
-      <stop stop-color="#a84cee"/><stop offset=".14" stop-color="#531896"/><stop offset=".42" stop-color="#280d50"/><stop offset=".61" stop-color="#3b106b"/><stop offset=".83" stop-color="#812ac2"/><stop offset="1" stop-color="#cb75fc"/>
-    </linearGradient>
-    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="280" y1="260" x2="310" y2="324">
-      <stop stop-color="#f1b4ff"/><stop offset=".36" stop-color="#a54ae7"/><stop offset=".67" stop-color="#7624b3"/><stop offset="1" stop-color="#581e94"/>
-    </linearGradient>
-    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="389" y1="205" x2="453" y2="154">
-      <stop stop-color="#f5cdff"/><stop offset="1" stop-color="#c884ff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="front" gradientUnits="userSpaceOnUse" x1="410" y1="167" x2="457" y2="231">
-      <stop stop-color="#35115f"/><stop offset=".08" stop-color="#b459ef"/><stop offset=".22" stop-color="#6820ac"/><stop offset=".7" stop-color="#2d0c54"/><stop offset="1" stop-color="#461578"/>
-    </linearGradient>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-      <feGaussianBlur stdDeviation="8"/>
+    <!-- Soft reflections follow the contours of the glass. -->
+    <filter id="haze" filterUnits="userSpaceOnUse" x="-50" y="30" width="590" height="440" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="18"/>
     </filter>
-    <path id="palm" d="M22 385C48 311 47 252 121 197C181 154 216 165 276 124C315 98 332 149 284 185C247 212 195 217 197 255C200 299 296 287 363 229"/>
-    <path id="tips" d="M285 273C383 219 365 123 410 118Q421 117 425 130M388 210C411 166 427 102 458 99Q481 96 470 148"/>
-  </defs>
-  <g transform="translate(-1 -12)">
-    <path fill="url(#rear)" stroke="url(#edge)" stroke-width="2" d="M275 276C383 219 365 123 410 118Q426 117 427 141L393 242Z"/>
-    <path fill="url(#rear)" stroke="url(#edge)" stroke-width="2" d="M357 250C411 181 420 103 458 99C491 94 469 178 427 232L347 264Z"/>
-    <path fill="url(#front)" stroke="url(#edge)" stroke-width="2" d="M230 344C305 304 326 266 391 202C455 121 476 151 459 185C392 337 350 312 230 344Z"/>
-    <path fill="url(#base)" d="M14 404L49 297L236 295L349 257C294 369 185 327 125 418Z"/>
-    <path fill="url(#silk)" d="M22 385C48 311 47 252 121 197C181 154 216 165 276 124C315 98 332 149 284 185C247 212 195 217 197 255C200 299 296 287 363 229L293 319C218 317 180 289 108 308Q49 326 22 385Z"/>
-    <path fill="url(#fold)" d="M108 308C176 281 277 310 363 229C382 212 388 204 402 188C369 237 349 286 293 319C218 317 180 289 108 308Z"/>
-    <g fill="none">
-      <g stroke="#ab4aff" filter="url(#soft)" stroke-width="12" opacity=".43">
-        <use href="#palm"/><use href="#tips"/>
-      </g>
-      <use href="#palm" stroke="url(#edge)" stroke-width="2.2"/>
-      <path d="M363 229Q379 216 391 202C423 161.5 444 147 455 153" stroke="url(#rim)" stroke-width="2.1"/>
+    <filter id="light" filterUnits="userSpaceOnUse" x="-20" y="50" width="530" height="390" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="-10" y="60" width="510" height="380" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+    <filter id="mist" filterUnits="userSpaceOnUse" x="-10" y="60" width="510" height="380" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation=".7"/>
+    </filter>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="65" y1="350" x2="60" y2="409">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="taper" maskUnits="userSpaceOnUse" x="0" y="42" width="500" height="400">
+      <rect x="0" y="42" width="500" height="400" fill="url(#tail)"/>
+    </mask>
+    <linearGradient id="wrist" gradientUnits="userSpaceOnUse" x1="77" y1="413" x2="113" y2="291">
+      <stop stop-color="#12032a" stop-opacity="0"/>
+      <stop offset=".53" stop-color="#170436" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#290952"/>
+    </linearGradient>
+    <radialGradient id="wristLight" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="158" gradientTransform="translate(288 318) rotate(-17) scale(1 .39)">
+      <stop stop-color="#541e90"/>
+      <stop offset=".4" stop-color="#361166" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#1f0a42" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="122" x2="0" y2="380">
+      <stop stop-color="#f8deff"/>
+      <stop offset=".29" stop-color="#eac6ff"/>
+      <stop offset=".65" stop-color="#bc78ed" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9340d7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="thumbEdge" gradientUnits="userSpaceOnUse" x1="299" y1="117" x2="316" y2="146">
+      <stop stop-color="#ffeaff"/>
+      <stop offset=".58" stop-color="#cc86ff" stop-opacity=".74"/>
+      <stop offset="1" stop-color="#922ae5" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="thumbLight" cx="294" cy="117" r="37" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#dc7aff" stop-opacity=".42"/>
+      <stop offset=".45" stop-color="#af44ff" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#9c38ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fingerLight" cx="450" cy="102" r="49" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ca71ff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#a544ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cap" gradientUnits="userSpaceOnUse" x1="457" y1="104" x2="477" y2="148">
+      <stop stop-color="#f5d4ff"/>
+      <stop offset=".45" stop-color="#b255ff" stop-opacity=".66"/>
+      <stop offset="1" stop-color="#7824da" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="crest" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="225">
+      <stop stop-color="#f4dcff"/><stop offset=".38" stop-color="#bd73f6" stop-opacity=".83"/>
+      <stop offset="1" stop-color="#822ad3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="302" y1="122" x2="329" y2="142">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="emission" gradientUnits="userSpaceOnUse" x1="196" y1="0" x2="236" y2="0">
+      <stop stop-color="white" stop-opacity=".05"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="thumbFade" maskUnits="userSpaceOnUse" x="0" y="35" width="500" height="410">
+      <rect x="0" y="35" width="500" height="410" fill="url(#reflection)"/>
+    </mask>
+    <mask id="sweepFade" maskUnits="userSpaceOnUse" x="0" y="35" width="500" height="410">
+      <rect x="0" y="35" width="500" height="410" fill="url(#emission)"/>
+    </mask>
+    <linearGradient id="pearl" gradientUnits="userSpaceOnUse" x1="0" y1="119" x2="0" y2="216">
+      <stop stop-color="#ce8eff"/><stop offset=".36" stop-color="#973be5" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#7025ce" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="0" y1="224" x2="0" y2="380">
+      <stop stop-color="white"/><stop offset=".55" stop-color="white" stop-opacity=".66"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fade" maskUnits="userSpaceOnUse" x="0" y="50" width="490" height="390">
+      <rect x="0" y="50" width="490" height="390" fill="url(#shade)"/>
+    </mask>
+    <linearGradient id="lip" gradientUnits="userSpaceOnUse" x1="197" y1="0" x2="464" y2="0">
+      <stop stop-color="#bf6cff" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#db8eff" stop-opacity=".82"/>
+      <stop offset=".68" stop-color="#f3cfff"/>
+      <stop offset=".96" stop-color="#ffeaff"/><stop offset="1" stop-color="#a055dd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="109" y1="296" x2="390" y2="261">
+      <stop stop-color="#872fcb" stop-opacity="0"/>
+      <stop offset=".24" stop-color="#af56eb" stop-opacity=".74"/>
+      <stop offset=".42" stop-color="#913ed8"/>
+      <stop offset=".62" stop-color="#6521a8"/>
+      <stop offset=".77" stop-color="#6923b1"/>
+      <stop offset="1" stop-color="#dda4ff"/>
+    </linearGradient>
+    <radialGradient id="palm" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="170" gradientTransform="translate(185 222) rotate(-30) scale(1 .68)">
+      <stop stop-color="#210a46"/>
+      <stop offset=".44" stop-color="#280d54"/>
+      <stop offset=".78" stop-color="#310f62"/>
+      <stop offset="1" stop-color="#37116b"/>
+    </radialGradient>
+    <radialGradient id="finger" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="119" gradientTransform="translate(378 277) rotate(-43) scale(1 .52)">
+      <stop stop-color="#210a46"/>
+      <stop offset=".5" stop-color="#2b0d56"/>
+      <stop offset="1" stop-color="#421579"/>
+    </radialGradient>
+
+    <!-- The three fingers sit behind the palm, in depth order. -->
+    <path id="back" d="M283 275C340 244 357 210 378 155C391 120 415 105 425 129L418 207L334 271Z"/>
+    <path id="middle" d="M382 218C411 170 422 106 455 99C481 93 477 126 464 168L410 231Z"/>
+    <path id="front" d="M233 347C304 301 338 273 392 200C423 162 440 149 453 151C468 153 469 165 450 201C391 324 368 316 233 347Z"/>
+    <path id="cuff" d="M14 405C52 306 84 268 145 272L304 303L294 318C245 353 169 355 125 419Z"/>
+    <path id="hand" d="M14 405C46 332 41 271 110 206C170 152 216 167 276 124C303 104 324 130 309 158C281 208 195 210 197 254C200 304 318 290 392 200C366 247 340 290 294 318C220 318 181 288 109 308C61 321 34 353 14 405Z"/>
+    <path id="crease" d="M109 308C200 276 298 307 392 200C366 247 340 290 294 318C220 318 181 288 109 308Z"/>
+    <clipPath id="fingers"><use href="#back"/></clipPath>
+    <clipPath id="middleClip"><use href="#middle"/></clipPath>
+    <clipPath id="lead"><use href="#front"/></clipPath>
+    <clipPath id="heel"><use href="#cuff"/></clipPath>
+    <clipPath id="outline"><use href="#hand"/></clipPath>
+    <clipPath id="silk"><use href="#crease"/></clipPath>
+
+    <path id="tip" d="M283 275C340 244 357 210 378 155C391 120 415 105 425 129"/>
+    <path id="peak" d="M382 218C411 170 422 106 455 99C481 93 477 126 464 168"/>
+    <path id="thumb" d="M14 405C46 332 41 271 110 206C170 152 216 167 276 124C303 104 324 130 309 158"/>
+    <path id="inside" d="M309 158C281 208 195 210 197 254Q198 281 243 282"/>
+    <path id="sweep" d="M197 254C200 304 318 290 392 200C423 162 440 149 453 151C462 152 466 157 464 168"/>
+    <path id="seam" d="M14 405C34 353 61 321 109 308C181 288 220 318 294 318C340 290 366 247 392 200"/>
+    <path id="under" d="M125 419C169 355 245 353 294 318"/>
+    <g id="highlights">
+      <use href="#thumb" mask="url(#thumbFade)"/><use href="#sweep" mask="url(#sweepFade)"/>
     </g>
+    <g id="shine">
+      <use href="#highlights" stroke="#8633e4" stroke-width="32" opacity=".61" filter="url(#haze)"/>
+      <use href="#highlights" stroke="#aa46ff" stroke-width="13" opacity=".78" filter="url(#light)"/>
+      <use href="#highlights" class="bloom" stroke="#eba8ff" stroke-width="5" opacity=".83" filter="url(#soft)"/>
+    </g>
+  </defs>
+
+  <g transform="translate(-1 -12)" fill="none" mask="url(#taper)">
+    <!-- Light spills slightly beyond the silhouette. -->
+    <g mask="url(#fade)">
+      <use href="#highlights" stroke="#7a21eb" stroke-width="9" opacity=".17" filter="url(#haze)"/>
+      <use href="#highlights" stroke="#8f35ff" stroke-width="7" opacity=".43" filter="url(#light)"/>
+    </g>
+    <g stroke="#7724e8" stroke-width="8" filter="url(#light)" opacity=".33">
+      <use href="#tip"/><use href="#peak"/>
+    </g>
+    <use href="#back" fill="#2c0d5b"/>
+    <g clip-path="url(#fingers)">
+      <use href="#tip" stroke="url(#pearl)" stroke-width="16" opacity=".77" filter="url(#light)"/>
+      <use href="#tip" stroke="url(#pearl)" stroke-width="5" filter="url(#soft)"/>
+    </g>
+    <use href="#tip" stroke="url(#crest)" stroke-width="1.8" class="glint" filter="url(#mist)"/>
+    <use href="#middle" fill="#351268"/>
+    <g clip-path="url(#middleClip)">
+      <use href="#peak" stroke="#8025dc" stroke-width="24" filter="url(#light)" opacity=".42"/>
+      <use href="#peak" stroke="url(#cap)" stroke-width="10" filter="url(#light)" opacity=".6"/>
+      <use href="#peak" stroke="url(#cap)" stroke-width="5" filter="url(#soft)"/>
+      <use href="#middle" fill="url(#fingerLight)"/>
+    </g>
+    <use href="#peak" stroke="url(#cap)" stroke-width="1.95" class="glint" filter="url(#mist)"/>
+    <g clip-path="url(#lead)">
+      <use href="#front" fill="url(#finger)" stroke="#521c90" stroke-width="2"/>
+      <path d="M450 201C391 324 368 316 233 347" stroke="#562391" stroke-width="14" filter="url(#light)" opacity=".55"/>
+      <use href="#shine"/>
+    </g>
+    <!-- Dark underside and the translucent fold across the palm. -->
+    <g clip-path="url(#heel)">
+      <use href="#cuff" fill="url(#wrist)"/>
+      <use href="#cuff" fill="url(#wristLight)"/>
+      <use href="#seam" stroke="#792ac9" stroke-width="8" filter="url(#light)" opacity=".4"/>
+      <use href="#under" stroke="#6934b8" stroke-width="6" filter="url(#light)" opacity=".48"/>
+    </g>
+    <g clip-path="url(#outline)">
+      <use href="#hand" fill="url(#palm)"/>
+      <g mask="url(#fade)">
+        <use href="#inside" stroke="#602091" stroke-width="15" filter="url(#light)" opacity=".56"/>
+        <use href="#seam" stroke="#8326dd" stroke-width="29" filter="url(#haze)" opacity=".96"/>
+        <use href="#seam" stroke="#a944e8" stroke-width="16" filter="url(#light)"/>
+      </g>
+      <use href="#crease" fill="url(#fold)" filter="url(#mist)"/>
+      <g clip-path="url(#silk)">
+        <use href="#seam" stroke="#cd78fc" stroke-width="9" filter="url(#light)" opacity=".55"/>
+        <use href="#seam" stroke="#e39bff" stroke-width="3" filter="url(#soft)" opacity=".34"/>
+      </g>
+      <g mask="url(#fade)"><use href="#shine"/></g>
+      <use href="#hand" fill="url(#thumbLight)"/>
+    </g>
+    <use href="#seam" stroke="url(#fold)" stroke-width="3" filter="url(#soft)" opacity=".36"/>
+    <use href="#inside" stroke="#702bb4" opacity=".58" stroke-width="2.1" filter="url(#mist)"/>
+    <path d="M14 405C46 332 41 271 110 206C170 152 216 167 276 124" stroke="url(#edge)" stroke-width="1.85" class="glint" filter="url(#mist)"/>
+    <path d="M276 124C303 104 324 130 309 158" stroke="url(#thumbEdge)" stroke-width="2" class="glint" filter="url(#mist)"/>
+    <use href="#sweep" stroke="url(#lip)" stroke-width="2.2" class="glint" filter="url(#mist)"/>
   </g>
 </svg>
