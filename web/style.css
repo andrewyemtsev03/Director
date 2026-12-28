@@ -550,3 +550,13 @@ input::placeholder, textarea::placeholder, .paper input::placeholder, .paper tex
 .slot { position: relative; display: grid; min-width: 0; } .btn.playit { position: absolute; right: 12px; top: 12px; padding: 4px 14px; font-size: 13.5px; background: #ffffff14; border-color: #ffffff52; color: #fff; } .btn.playit:hover:not(:disabled) { background: #7a2bff; border-color: #c48bff; } .slot:has(.playit) .strip strong { padding-right: 74px; } .strip.thin { justify-items: start; align-content: center; } .strip.thin em { max-width: 100%; box-sizing: border-box; } .slot:has(.playit) .strip.thin em { padding-right: 74px; }
 .tryit .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .tryit .cmd { font: 400 12.5px/1.45 var(--data); overflow-wrap: anywhere; } .tryit .hint { margin: 0; }
 .mine .about { display: block; margin-bottom: 4px; opacity: .72; }
+
+/* Director AI */
+.identity { display: flex; align-items: center; gap: 10px; font: 700 28px/1 var(--strip); font-stretch: 118%; }
+.identity strong { color: var(--live); }
+.identity img, .app-mark { object-fit: contain; filter: contrast(1.2) brightness(1.18); mix-blend-mode: screen; flex: none; }
+.pick { min-width: 0; }
+.pick > button { max-width: calc(100% + 6px); }
+.pick > button > span { overflow: hidden; text-overflow: ellipsis; }
+.pick > button > svg { flex: none; }
+.phone .app-mark { width: 30px; height: 30px; }

@@ -608,7 +608,7 @@ function Settings() {
     <section><h3>If a CLI isn't found</h3><div class="two"><label class="field"><span>Path to Claude</span><${Text} placeholder="Found by itself" value=${s.paths.claude} onSave=${(v) => save({ paths: { claude: v } })} /></label><label class="field"><span>Path to ChatGPT (codex)</span><${Text} placeholder="Found by itself" value=${s.paths.codex} onSave=${(v) => save({ paths: { codex: v } })} /></label></div></section>
     ${window.desk?.key && s.pointKey !== undefined && html`<section><h3>Point at problems</h3><div class="line"><div><b>Screenshot shortcut</b><div class="hint">It stops the picture. Draw around what's wrong, write a few words, and the Director gets it and knows what you were previewing.</div></div><select style="width:auto" aria-label="Screenshot shortcut" value=${s.pointKey} onChange=${(e) => save({ pointKey: e.target.value })}>${['F6', 'F7', 'F8', 'F9', 'F10'].map((k) => html`<option value=${k}>${k}</option>`)}<option value="">Off</option></select></div>${S.taken && html`<p class="wrong">Another program already uses ${s.pointKey}. Choose a different key.</p>`}</section>`}
     ${!OWN && c.window && html`<div class="line"><div><b>Director's own window</b><div class="hint">${c.window.error ? `That didn't work: ${c.window.error}` : c.window.ready ? 'Ready. Director opens in it from now on.' : 'Without the browser bar on top, and with a key to point at problems in a preview. Downloads about 160 MB once and needs 350 MB of space.'}</div></div><button class="btn small" disabled=${c.window.getting || c.window.ready} onClick=${tryIt(() => api('window/get'))}>${c.window.getting ? 'Downloading' : c.window.error ? 'Try again' : 'Get it'}</button></div>`}
-    <div class="line"><button class="btn small" onClick=${quit}>Quit Director</button>${c.platform === 'win32' && html`<button class="btn small" onClick=${tryIt(async () => { await api('shortcut'); toast('Director is on your desktop.'); })}>Put it on the desktop</button>`}<button class="btn small" onClick=${tryIt(async () => { await api('engines/check'); toast('Checked.'); })}>Check the CLIs again</button></div>
+    <div class="line"><button class="btn small" onClick=${quit}>Quit Director AI</button>${c.platform === 'win32' && html`<button class="btn small" onClick=${tryIt(async () => { await api('shortcut'); toast('Director AI is on your desktop.'); })}>Put it on the desktop</button>`}<button class="btn small" onClick=${tryIt(async () => { await api('engines/check'); toast('Checked.'); })}>Check the CLIs again</button></div>
   </div></div>`;
 }
 const short = (n) => n > 999999 ? `${(n / 1e6).toFixed(1)} million` : n > 999 ? `${Math.round(n / 1000)} thousand` : String(n || 0);
@@ -625,6 +625,7 @@ function Start() {
   const ready = ['claude', 'codex'].some((e) => c.engines[e]?.installed && c.engines[e].signedIn !== false && c.settings.use[e]);
   if (PHONE) return html`<main class="start"><div><h1>Your projects</h1>${c.projects.map((x) => html`<button class="btn main" disabled=${x.missing} onClick=${() => openProject(x.id)}>${x.name}</button>`)}${!c.projects.length && html`<p class="sub">Start one on the computer first.</p>`}</div></main>`;
   return html`<main class="start"><div>
+    <div class="identity"><img src="/director.png" alt="" width="72" height="72" /><span>Director <strong>AI</strong></span></div>
     <h1>What are we making?</h1>
     <p class="sub">Tell the Director. It hires the crew, gives out the work, checks it, and puts your project together.</p>
     <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><div><b>${c.labels[e].label}</b><div class="hint">${c.engines[e] && !c.engines[e].installed ? 'The CLI isn\'t on this computer' : e === 'codex' ? 'Works on projects and generates images' : 'Directs and works on projects'}</div></div><${EngineState} e=${e} /></div>`)}</div>
@@ -645,15 +646,15 @@ function Start() {
 
 const play = tryIt(async (what = {}) => { toast('Opening preview'); const r = await P('play', what); if (r.url) await openLink(r.url); const tip = S.point ? `Press ${S.point} in the preview to show the Director what's wrong.` : ''; if (r.url) tip ? toast(tip) : set({ toast: null }); else toast(`${r.status === 'stopped' ? 'The preview process finished.' : 'The preview is starting in its own window.'} ${tip}`); });
 
-const quit = tryIt(async () => { await api('quit'); document.body.innerHTML = '<div class="start"><p>Director is closed. The crew goes on where it was next time.</p></div>'; setTimeout(() => window.close(), 1500); });
+const quit = tryIt(async () => { await api('quit'); document.body.innerHTML = '<div class="start"><p>Director AI is closed. The crew goes on where it was next time.</p></div>'; setTimeout(() => window.close(), 1500); });
 
 function Bar() {
   const p = S.project, c = S.common; const [open, setOpen] = useState(false);
   useEffect(() => { if (!open) return; const k = () => setOpen(false); addEventListener('click', k); return () => removeEventListener('click', k); }, [open]);
   const run = p.preview.main?.status === 'running' && p.preview.main.program !== false;
   return html`<header class="bar">
-    <div class="pick"><button aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); setOpen(!open); }}>${p.name}<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      ${open && html`<div class="menu">${c.projects.map((x) => html`<button onClick=${() => openProject(x.id)}><span>${x.name}</span><small>${x.waiting ? 'Needs you' : x.working ? `${x.working} working` : ''}</small></button>`)}<hr />${PHONE ? html`<button onClick=${() => set({ tab: 'vision', narrow: 'side' })}>Vision</button><button onClick=${() => set({ tab: 'history', narrow: 'side' })}>History</button><button onClick=${() => set({ dialog: 'usage' })}>What's left of your plans</button>` : html`<button onClick=${() => set({ dialog: 'start' })}>Start or open another project</button>${c.phone && html`<button onClick=${() => set({ dialog: 'phone' })}>Use it on your phone</button>`}<button onClick=${quit}>Quit Director</button>`}</div>`}</div>
+    <div class="pick"><button aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); setOpen(!open); }}><img class="app-mark" src="/director.png" alt="" width="36" height="36" /><span>${p.name}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      ${open && html`<div class="menu">${c.projects.map((x) => html`<button onClick=${() => openProject(x.id)}><span>${x.name}</span><small>${x.waiting ? 'Needs you' : x.working ? `${x.working} working` : ''}</small></button>`)}<hr />${PHONE ? html`<button onClick=${() => set({ tab: 'vision', narrow: 'side' })}>Vision</button><button onClick=${() => set({ tab: 'history', narrow: 'side' })}>History</button><button onClick=${() => set({ dialog: 'usage' })}>What's left of your plans</button>` : html`<button onClick=${() => set({ dialog: 'start' })}>Start or open another project</button>${c.phone && html`<button onClick=${() => set({ dialog: 'phone' })}>Use it on your phone</button>`}<button onClick=${quit}>Quit Director AI</button>`}</div>`}</div>
     <span class="where">${p.remote ? (p.pushed && !p.pushed.ok ? 'GitHub is behind' : p.autoPush ? 'Every change goes to GitHub' : 'GitHub sending is off') : 'Only on this computer'}</span>
     ${!PHONE && html`<div class="seg only-narrow">${[['talk', 'Talk'], ['side', 'Studio']].map(([k, t]) => html`<button aria-pressed=${S.narrow === k} onClick=${() => set({ narrow: k })}>${t}</button>`)}</div>
     <${Fuel} />
@@ -684,7 +685,7 @@ const TABS = [['crew', 'Crew', Crew], ['plan', 'Plan', Plan], ['art', 'Media', A
 function App() {
   const [, tick] = useState(0); draw = () => tick((n) => n + 1);
   const p = S.project;
-  useEffect(() => { const w = p?.feed.filter((f) => f.kind === 'ask' && f.status === 'open').length || 0; document.title = `${w ? `(${w}) ` : ''}${p ? `${p.name}, Director` : 'Director'}`; });
+  useEffect(() => { const w = p?.feed.filter((f) => f.kind === 'ask' && f.status === 'open').length || 0; document.title = `${w ? `(${w}) ` : ''}${p ? `${p.name}, Director AI` : 'Director AI'}`; });
   // The key for pointing at things in a preview. Only Director's own window can listen for it.
   const key = S.common?.settings.pointKey;
   useEffect(() => { if (window.desk?.key && key !== undefined) window.desk.key(key).then((ok) => set({ point: ok ? key : '', taken: !ok })); }, [key]);

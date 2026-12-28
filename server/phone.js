@@ -114,7 +114,7 @@ export class Phone {
     // An app on the home screen keeps its own cookies, so it brings its key along the first time.
     if (p === '/' && home) return this.known(home) ? login(home, '/') : no(403, LOST);
     const d = secret && this.known(secret);
-    if (p === '/app.webmanifest') { res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ id: '/', name: 'Director', short_name: 'Director', start_url: d ? `/?home=${secret}` : '/', scope: '/', display: 'standalone', background_color: '#0b0518', theme_color: '#0b0518', icons: [{ src: '/phone.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/phone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] })); return null; }
+    if (p === '/app.webmanifest') { res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ id: '/', name: 'Director AI', short_name: 'DAI', start_url: d ? `/?home=${secret}` : '/', scope: '/', display: 'standalone', background_color: '#0b0518', theme_color: '#0b0518', icons: [{ src: '/phone.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/phone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] })); return null; }
     if (!d) return no(p === '/' ? 200 : 403, LOST);
     if (Date.now() - (d.seen || 0) > 60000) { d.seen = Date.now(); this.save(); this.hub.tellAll(); }
     if (p.startsWith('/api/') && p !== '/api/events' && !MAY.has(p.slice(5))) { res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'That only works on the computer.' })); return null; }

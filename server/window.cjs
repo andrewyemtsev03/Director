@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path');
 
 const arg = (n) => (process.argv.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
 const url = arg('director-url'), data = arg('director-data'), root = path.join(__dirname, '..'), mac = process.platform === 'darwin';
-app.setPath('userData', data); app.setName('Director'); app.setAppUserModelId('Director.App');
+app.setPath('userData', data); app.setName('Director AI'); app.setAppUserModelId('Director.App');
 
 if (!app.requestSingleInstanceLock({ url })) app.exit(0);
 else {
@@ -23,10 +23,10 @@ else {
   const open = () => {
     const { max, ...size } = place();
     win = new BrowserWindow({
-      ...size, minWidth: 560, minHeight: 480, show: false, title: 'Director', backgroundColor: '#0b0518', webPreferences: { preload: path.join(__dirname, 'window-preload.cjs') }, icon: path.join(root, 'web', process.platform === 'win32' ? 'director.ico' : 'director.png'),
+      ...size, minWidth: 560, minHeight: 480, show: false, title: 'Director AI', backgroundColor: '#0b0518', webPreferences: { preload: path.join(__dirname, 'window-preload.cjs') }, icon: path.join(root, 'web', process.platform === 'win32' ? 'director.ico' : 'director.png'),
       titleBarStyle: 'hidden', ...(mac ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#e4daf3', height: 53 } }),
     });
-    if (process.platform === 'win32') win.setAppDetails({ appId: 'Director.App', appIconPath: path.join(root, 'web', 'director.ico'), appIconIndex: 0, relaunchCommand: `"${process.env.ComSpec}" /c ""${path.join(root, 'Start Director.bat')}""`, relaunchDisplayName: 'Director' });
+    if (process.platform === 'win32') win.setAppDetails({ appId: 'Director.App', appIconPath: path.join(root, 'web', 'director.ico'), appIconIndex: 0, relaunchCommand: `"${process.env.ComSpec}" /c ""${path.join(root, 'Start Director.bat')}""`, relaunchDisplayName: 'Director AI' });
     if (max) win.maximize();
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => sheet?.close());

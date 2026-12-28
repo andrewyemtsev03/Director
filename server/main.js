@@ -270,7 +270,7 @@ function api(hub) {
     'shortcut': async () => {
       if (!P.isWin) throw new Error('This works on Windows only.');
       const q = (t) => `'${t.replace(/'/g, "''")}'`;
-      const r = await P.run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `$d=[Environment]::GetFolderPath('Desktop'); $s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Director.lnk')); $s.TargetPath=${q(path.join(ROOT, 'Start Director.bat'))}; $s.WorkingDirectory=${q(ROOT)}; $s.IconLocation=${q(path.join(ROOT, 'web', 'director.ico'))}; $s.WindowStyle=7; $s.Save()`]);
+      const r = await P.run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `$d=[Environment]::GetFolderPath('Desktop'); $s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Director AI.lnk')); $s.TargetPath=${q(path.join(ROOT, 'Start Director.bat'))}; $s.WorkingDirectory=${q(ROOT)}; $s.IconLocation=${q(path.join(ROOT, 'web', 'director.ico'))}; $s.WindowStyle=7; $s.Save()`]);
       if (r.code !== 0) throw new Error(`Windows refused: ${r.err.trim().slice(0, 300)}`);
     },
     // The phone. Only the computer's own window gets to these; see MAY in phone.js.
