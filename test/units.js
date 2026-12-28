@@ -5,6 +5,18 @@ import { parseCodexToml } from '../server/toolbox.js';
 import { resolveShim } from '../server/platform.js';
 import { directorRole, crewRole, cloudRole, cloudTask } from '../server/prompts.js';
 
+import { estimate, parseGpu } from '../server/capacity.js';
+assert.equal(parseGpu('not available'), null);
+assert.deepEqual(parseGpu('Integrated, 512\nDiscrete, 12282\nOther, 4096'), { gpu: 'Discrete', vram: 12282 / 1024 });
+const pc = { ram: 31.76, free: 10.7, threads: 28, vram: 11.99 };
+assert.deepEqual(estimate(pc), { ceiling: 9, limit: 4 });
+assert.equal(estimate({ ...pc, vram: 0 }).ceiling, 7);
+assert.equal(estimate({ ...pc, free: 1 }).limit, 1);
+assert.equal(estimate({ ...pc, free: 4 }, 3).limit, 4);
+assert.equal(estimate({ ...pc, threads: 4 }).limit, 2);
+assert.equal(estimate({ ...pc, ram: 4 }).limit, 1);
+assert.equal(estimate({ ram: 256, free: 200, threads: 128, vram: 24 }).limit, 24);
+
 const project = { name: 'Market research' };
 const agent = { name: 'Iris', role: 'Researcher' };
 const instructions = directorRole({ ...project, path: '/tmp/report', branch: 'main', maxAgents: 3, engines: 'claude' });

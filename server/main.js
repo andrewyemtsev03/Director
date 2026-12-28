@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { graphics, measure } from './capacity.js';
 import { Usage } from './usage.js';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -30,11 +31,29 @@ class Hub {
   constructor() {
     this.store = new Store();
     this.settings = this.store.settings;
+    this.capacity = measure(null, 0);
     this.studios = new Map(); this.tokens = new Map(); this.clients = new Set();
     this.limits = {}; this.lately = {}; this.looking = {}; setInterval(() => this.watchLimits(), 30000).unref(); this.painting = 0; this.slots = [];
     this.key = crypto.randomBytes(24).toString('base64url');
     this.engines = {}; this.usage = new Usage(this); this.phone = new Phone(this);
     configureEngines(this.settings);
+  }
+  get localLimit() { return this.settings.autoAgents ? this.capacity.limit : this.settings.maxAgents; }
+  localBusy(except) {
+    let count = 0;
+    for (const studio of this.studios.values()) for (const agent of studio.s.agents) {
+      if (agent !== except && agent.where !== 'cloud' && ['working', 'preparing'].includes(agent.status)) count++;
+    }
+    return count;
+  }
+  refreshCapacity() {
+    const previous = this.capacity;
+    this.capacity = measure(this.gpu, this.localBusy());
+    if (previous.limit !== this.capacity.limit || previous.gpu !== this.capacity.gpu || Math.round(previous.free) !== Math.round(this.capacity.free)) this.tellAll();
+    // An agent finishing in one project can free a slot in another.
+    if (this.settings.autoAgents) for (const studio of this.studios.values()) {
+      if (studio.s.agents.some((a) => a.status === 'queued' && a.where !== 'cloud')) studio.tick();
+    }
   }
   get tools() { return this.store.tools; }
 
@@ -72,7 +91,7 @@ class Hub {
   broadcast(msg) { const d = `data: ${JSON.stringify(msg)}\n\n`; for (const c of this.clients) c.write(d); }
   common() {
     return {
-      settings: this.settings, engines: this.engines, limits: this.limits, plans: this.usage.plans, helpers: this.helpers, platform: process.platform, window: ownWindow(), phone: this.phone.view(),
+      settings: this.settings, capacity: this.capacity, engines: this.engines, limits: this.limits, plans: this.usage.plans, helpers: this.helpers, platform: process.platform, window: ownWindow(), phone: this.phone.view(),
       labels: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, { label: v.label, install: v.install, signIn: v.signIn }])),
       tools: this.tools.map(publicTool), catalog: CATALOG.map(({ command, args, ...c }) => c),
       projects: this.store.projects.map((p) => { const s = this.studios.get(p.id); return { ...p, missing: !fs.existsSync(p.path), working: s ? s.s.agents.filter((a) => a.status === 'working').length : 0, waiting: s ? s.s.feed.filter((f) => f.kind === 'ask' && f.status === 'open').length : 0 }; }),
@@ -236,7 +255,9 @@ function api(hub) {
       const s = hub.settings, was = s.directorEngine;
       for (const k of ['directorEngine', 'directorEffort', 'access', 'apiKeys', 'hiddenTests']) if (b[k] !== undefined) s[k] = b[k];
       if (['', 'F6', 'F7', 'F8', 'F9', 'F10'].includes(b.pointKey)) s.pointKey = b.pointKey;
-      for (const k of ['maxAgents', 'imageJobs', 'maxCloud']) if (b[k] !== undefined) s[k] = Math.max(1, Math.min(k === 'imageJobs' ? 6 : 24, Number(b[k]) || 1));
+      if (typeof b.autoAgents === 'boolean') s.autoAgents = b.autoAgents;
+      else if (b.maxAgents !== undefined) s.autoAgents = false;
+      for (const k of ['maxAgents', 'imageJobs', 'maxCloud']) if (b[k] !== undefined) s[k] = Math.max(1, Math.min(k === 'imageJobs' ? 6 : 24, Math.floor(Number(b[k])) || 1));
       for (const k of ['use', 'models', 'directorModels', 'paths']) if (b[k]) s[k] = { ...s[k], ...b[k] };
       if (!s.use.claude && !s.use.codex) s.use.claude = true;
       hub.store.save(); configureEngines(s); hub.tellAll();
@@ -442,7 +463,10 @@ export async function startApp({ port = Number(process.env.DIRECTOR_PORT || 4747
   setInterval(() => { if (hub.clients.size && hub.busy()) hub.usage.refresh(); }, 60000).unref();
   sweep(null, hub.store.projects.map((p) => p.id)).catch((e) => console.error('temp files', e));
   if (hub.phone.on) hub.phone.start(true).catch(console.error);
-  hub.checked = hub.refreshEngines().catch(console.error);
+  const monitor = setInterval(() => hub.refreshCapacity(), 10000).unref();
+  server.once('close', () => clearInterval(monitor));
+  const hardware = graphics().then((gpu) => { hub.gpu = gpu; hub.refreshCapacity(); });
+  hub.checked = Promise.all([hub.refreshEngines(), hardware]).then(([engines]) => engines).catch(console.error);
   if (window) show(hub.url);
   return hub;
 }

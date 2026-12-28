@@ -8,6 +8,26 @@ hub.usage.plan = async (e) => { hub.usage.asked[e] = Date.now(); if (plan) hub.u
 const M = 60000, left = () => (hub.limits.claude - Date.now()) / M, cards = () => s.s.feed.filter((f) => f.kind === 'problem').length, wait = (ms) => new Promise((r) => setTimeout(r, ms)), clock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const hit = (t) => hub.limit('claude', t, 'x'), over = () => { hub.limits.claude = Date.now() - 20000; hub.lately.claude.end = Date.now() - 20000; };
 let bad = 0; const test = async (n, f) => { try { await f(); console.log(`  ok  ${n}`); } catch (e) { bad++; console.log(`  XX  ${n}: ${e.stack}`); } };
+await test('automatic capacity is shared across projects and excludes cloud jobs', () => {
+  const previous = hub.capacity.limit;
+  const candidate = { id: 'local', engine: 'claude', where: 'computer', after: [], tools: [] };
+  try {
+    hub.capacity.limit = 1;
+    const worker = { status: 'preparing', where: 'computer' };
+    hub.studios.set('other', { s: { agents: [worker] } });
+    assert.match(s.blocker(candidate), /free place/);
+    assert.equal(s.blocker({ ...candidate, where: 'cloud' }), null);
+    hub.settings.autoAgents = false;
+    assert.equal(s.blocker(candidate), null);
+    hub.settings.autoAgents = true;
+    worker.where = 'cloud';
+    assert.equal(s.blocker(candidate), null);
+  } finally {
+    hub.studios.delete('other');
+    hub.settings.autoAgents = true;
+    hub.capacity.limit = previous;
+  }
+});
 await test('refused right after the reset: again in a minute, then slower, with one card', async () => {
   hit(Date.now() + 60 * M); assert.equal(cards(), 1); over(); hit(resetTime(`You've hit your session limit · resets ${clock(Date.now() - M)}`)); assert.ok(left() < 3, `${left()} minutes, not a day`); assert.equal(cards(), 1);
   const l = []; for (let i = 0; i < 5; i++) { over(); hit(Date.now() - M); l.push(Math.round(left())); } assert.deepEqual(l, [5, 10, 15, 15, 15]); assert.equal(cards(), 1); over(); hit(Date.now() + 300 * M); assert.equal(cards(), 2, 'a new real limit is told');

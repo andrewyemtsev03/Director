@@ -26,7 +26,7 @@ export function writeJson(file, data) {
 export const DEFAULTS = {
   directorEngine: 'claude', directorModels: { claude: '', codex: '' }, directorEffort: '',
   use: { claude: true, codex: true }, models: { claude: '', codex: '' },
-  access: 'guarded', maxAgents: 6, imageJobs: 3, apiKeys: false, hiddenTests: true, maxCloud: 4, pointKey: 'F6', paths: {},
+  access: 'guarded', autoAgents: true, maxAgents: 6, imageJobs: 3, apiKeys: false, hiddenTests: true, maxCloud: 4, pointKey: 'F6', paths: {},
 };
 
 export class Store {
@@ -35,6 +35,8 @@ export class Store {
     fs.mkdirSync(this.dir, { recursive: true });
     const c = readJson(path.join(this.dir, 'settings.json'), {});
     this.settings = { ...DEFAULTS, ...c.settings, use: { ...DEFAULTS.use, ...c.settings?.use }, models: { ...DEFAULTS.models, ...c.settings?.models }, directorModels: { ...DEFAULTS.directorModels, ...c.settings?.directorModels } };
+    // Keep an explicitly customized ceiling on upgrade.
+    if (c.settings?.autoAgents === undefined && c.settings?.maxAgents && c.settings.maxAgents !== DEFAULTS.maxAgents) this.settings.autoAgents = false;
     delete this.settings.directorModel; // one name for both CLIs, until 1.5
     this.tools = c.tools || [];
     this.cloud = c.cloud || {}; // project id -> { url, token } of its cloud task; never sent to the window

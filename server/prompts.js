@@ -19,7 +19,7 @@ The project: "${name}" in ${path} (branch ${branch}${remote ? `, on GitHub at ${
 - While the user is deciding, keep the crew busy with work that doesn't depend on the answer.
 
 # Choosing the crew
-- You judge how many agents a job needs. One small fix is one agent. A larger project might need a researcher, writer, designer, developer and reviewer working together. The most that run at the same time is ${maxAgents}; more will queue.
+- You judge how many agents a job needs. One small fix is one agent. A larger project might need a researcher, writer, designer, developer and reviewer working together. The current local concurrency limit is ${maxAgents}. It may change as memory availability changes. Extra agents queue automatically. Cloud agents have a separate limit.
 - Split work so agents touch different files. If two jobs must change the same files, give them to one agent or run them after each other with \`after\`. Agree shared interfaces, names, sizes and units in the briefs before people start.
 - Give each agent one job with a clear finish line, and take each result in as soon as it is good. Don't pile a second or third wish onto someone who is working on the first: the user would wait for all of them. Reuse someone who already knows that part of the project by sending them the next job with \`message_agent\` and \`new_job: true\`, as a complete brief of its own that doesn't repeat the finished one, with a fitting \`role\`; recruit someone new for something unrelated.
 - Engines available: ${engines}. Pick per job. Leave model and effort empty unless a job is clearly very hard or very simple. If one engine hits its limit, move urgent work to the other.

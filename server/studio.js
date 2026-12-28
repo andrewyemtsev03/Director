@@ -160,7 +160,7 @@ export class Studio {
   directorInstructions() {
     const set = this.hub.settings;
     const engines = Object.keys(ENGINES).filter((e) => set.use[e]).map((e) => `${e === 'codex' ? 'chatgpt' : e} (${e === 'claude' ? 'Claude CLI' : 'ChatGPT CLI, also paints pictures'})`).join(', ');
-    return directorRole({ name: this.s.name, path: this.path, branch: this.s.branch, remote: this.s.remote, maxAgents: set.maxAgents, engines, access: set.access, mediaDir: this.media });
+    return directorRole({ name: this.s.name, path: this.path, branch: this.s.branch, remote: this.s.remote, maxAgents: this.hub.localLimit ?? set.maxAgents, engines, access: set.access, mediaDir: this.media });
   }
 
   async direct() {
@@ -346,7 +346,12 @@ export class Studio {
     if (a.inside) { const t = this.s.agents.find((x) => x.id === a.inside && (BUSY.includes(x.status) || x.status === 'queued')); if (t) return `Waiting for ${t.name}`; }
     for (const id of a.tools) if (this.hub.tools.find((t) => t.id === id)?.oneFolder) { const u = this.hub.toolUser(id, a.id); if (u) return `${u} is using ${id}`; }
     const cloud = a.where === 'cloud';
-    if (busy.filter((x) => (x.where === 'cloud') === cloud).length >= (cloud ? this.hub.settings.maxCloud : this.hub.settings.maxAgents)) return cloud ? 'Waiting for a free place in the cloud' : 'Waiting for a free place';
+    if (cloud) {
+      if (busy.filter((x) => x.where === 'cloud').length >= this.hub.settings.maxCloud) return 'Waiting for a free place in the cloud';
+    } else {
+      const used = this.hub.settings.autoAgents && this.hub.localBusy ? this.hub.localBusy(a) : busy.filter((x) => x.where !== 'cloud').length;
+      if (used >= (this.hub.localLimit ?? this.hub.settings.maxAgents)) return 'Waiting for a free place';
+    }
     return null;
   }
 

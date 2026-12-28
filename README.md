@@ -9,6 +9,12 @@ Describe what you want to one Director. It asks about your goals, assigns work t
 3. Open **Crew** to watch the agents. Select one to inspect its current job, activity, report or file changes.
 4. Open **Project folder** for files such as documents and datasets. **Media** collects images and other visual or audio work. **Preview** appears for runnable work once the Director or an agent configures it.
 
+## Local agent limits
+
+Under **Settings → The crew**, Director estimates how many local agents can run across all projects. It checks RAM, CPU threads and dedicated GPU memory at startup. GPU detection uses the Windows graphics registry or NVIDIA's management utility. If neither provides a reading, Director uses RAM and CPU alone.
+
+Every 10 seconds it checks free RAM. It budgets about 2 GiB per additional agent and leaves 2 GiB free, with a minimum of one slot. This is an estimate. A lower limit queues new work and lets active jobs finish. Cloud limits are independent. Turn off **Automatic agent limit** for a fixed per-project limit. Upgrades retain non-default manual limits.
+
 ## Install and start
 
 1. Unzip the folder anywhere, for example `A:\Director`.
