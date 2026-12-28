@@ -1,17 +1,36 @@
-// Loaded into every Node program the crew starts while "Playtest out of sight" is on. It makes sure that test
-// browsers stay hidden and silent and can't take the mouse, also in scripts the agents write themselves.
+// Node programs started by local crew. Test lifetime is independent of visibility.
 const Module = require('module'), fs = require('fs'), path = require('path'), cp = require('child_process');
 let page = ''; try { page = fs.readFileSync(path.join(__dirname, 'fake-lock.js'), 'utf8'); } catch {}
 const once = Symbol.for('director.guard');
+const turn = process.env.DIRECTOR_TEST_TURN;
+const hide = process.env.DIRECTOR_VISIBLE_TESTS !== '1';
 
 const BROWSER = /(^|[\\/])(msedge|chrome|chromium|chromium-browser|google-chrome|microsoft-edge|chrome-headless-shell|headless_shell)(\.exe)?$/i;
 const quiet = (file, args) => {
+  if (!hide) return args;
   if (!BROWSER.test(String(file)) || !Array.isArray(args) || args.some((a) => /^--type=/.test(a))) return args;
   const add = []; if (!/headless.shell/i.test(file) && !args.some((a) => /^--headless/.test(a))) add.push('--headless=new');
   if (!args.includes('--mute-audio')) add.push('--mute-audio');
   return [...add, ...args];
 };
-for (const k of ['spawn', 'execFile', 'spawnSync', 'execFileSync']) { const f = cp[k]; cp[k] = function (file, args, ...r) { return f.call(this, file, quiet(file, args), ...r); }; }
+const browser = (file) => BROWSER.test(file) || /(^|[\\/])(firefox(\.exe)?|pw_run\.sh|Playwright\.exe)$/i.test(file);
+if (turn) {
+  const { watch } = require('./browser-budget.cjs');
+  const spawn = cp.ChildProcess.prototype.spawn;
+  cp.ChildProcess.prototype.spawn = function (options) {
+    const launch = () => spawn.call(this, options);
+    if (!browser(options.file) || options.args.some((a) => /^--type=/.test(a))) return launch();
+    return watch(turn, this, launch);
+  };
+}
+for (const k of ['spawn', 'execFile', 'spawnSync', 'execFileSync']) {
+  const f = cp[k];
+  cp[k] = function (file, args, ...r) {
+    if (turn && k.endsWith('Sync') && browser(file)) throw new Error('Use asynchronous browser launch so Director can close idle tests.');
+    return f.call(this, file, quiet(file, args), ...r);
+  };
+}
+Module.syncBuiltinESMExports();
 
 const wrap = (o, k, make) => { const f = o?.[k]; if (typeof f !== 'function' || f[once]) return; const g = make(f); g[once] = true; try { o[k] = g; } catch {} };
 const calm = async (ctx) => { try { if (ctx && !ctx[once]) { ctx[once] = true; await ctx.addInitScript({ content: page }); } } catch {} return ctx; };
@@ -40,6 +59,7 @@ function puppeteer(m) {
 const load = Module._load;
 Module._load = function (id, ...r) {
   const m = load.call(this, id, ...r);
+  if (!hide) return m;
   try { if (/(^|[\\/])(playwright|playwright-core|@playwright[\\/]test)([\\/]index(\.js|\.mjs)?)?$/.test(id) || (m && m.chromium && m.firefox)) playwright(m); else if (/(^|[\\/])puppeteer(-core)?$/.test(id) || (m && typeof m === 'object' && m.PuppeteerNode && (m.launch || m.default?.launch))) puppeteer(m); } catch {}
   return m;
 };

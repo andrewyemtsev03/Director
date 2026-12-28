@@ -7,7 +7,8 @@ import * as G from './git.js';
 import { sendToCloud, runTurn, classify, ENGINES } from './engines.js';
 import { makeImage } from './images.js';
 import { cloudTurn, handIn, onGitHub, takePictures, PICTURES } from './cloud.js';
-import { directorRole, crewRole, cloudRole, crewJob, newJob, QUIET, recap } from './prompts.js';
+import { directorRole, crewRole, cloudRole, crewJob, newJob, QUIET, TEST_RULES, recap } from './prompts.js';
+import { testSession } from './test-session.js';
 import { directorTools, crewTools, commitOnly } from './studio-tools.js';
 import { serverOf, hideBrowser, slug, CATALOG } from './toolbox.js';
 import { runShell, childEnv } from './platform.js';
@@ -450,19 +451,33 @@ export class Studio {
     const prompt = first ? crewJob({ brief: a.brief, vision: this.s.vision, notes: this.startNotes(a, notes) })
       // After an interruption it must be clear which of several jobs is meant.
       : [a.resume, a.resume && a.jobs?.length && !job ? `Your job right now:\n${a.brief}` : null, job, ...notes].filter(Boolean).join('\n\n') || CONTINUE;
-    const quiet = !first && hidden ? `\n\n(${QUIET})` : ''; // for people hired before this rule existed
+    const quiet = first ? '' : '\n\n' + TEST_RULES + (hidden ? '\n' + QUIET : '');
     a.resume = null; a.unsent = false; a.half = true; a.status = 'working'; a.now = 'Reading the job'; a.startedAt = Date.now(); a.turns++;
     this.log(a, first || job ? 'job' : 'message', first || job ? a.brief : prompt);
     this.agentChanged(a);
 
     const servers = Object.fromEntries(tools.map((t) => [t.id, t.auth ? { url: this.hub.toolUrl(this.hub.token(this, a.id), t.id) } : hidden ? hideBrowser(serverOf(t)) : serverOf(t)]));
     servers.studio = { url: this.hub.mcpUrl(this.hub.token(this, a.id)) };
+    const tmp = tempEnv(tempOf(this.id, a.id));
+    const tests = testSession(tmp.TEMP);
+    const env = { ...tmp, ...tests.env, NODE_OPTIONS: GUARD, DIRECTOR_VISIBLE_TESTS: hidden ? '0' : '1', ...(hidden ? { BROWSER: 'none', HEADLESS: '1' } : {}) };
+    for (const server of Object.values(servers)) if (server.command) server.env = { ...server.env, ...env };
     const turn = runTurn({
-      engine: a.engine, cwd: a.dir, prompt: prompt + quiet, env: { ...tempEnv(tempOf(this.id, a.id)), ...(hidden ? { BROWSER: 'none', HEADLESS: '1', NODE_OPTIONS: GUARD } : {}) }, session: a.session, instructions, model: a.model, effort: a.effort,
+      engine: a.engine, cwd: a.dir, prompt: prompt + quiet, env, session: a.session, instructions, model: a.model, effort: a.effort,
       access: this.hub.settings.access, readOnly: a.workspace === 'read_only', servers, addDirs: a.engine === 'claude' ? [this.media] : [],
-    }, (e) => this.crewHeard(a, e));
+    }, (e) => {
+      if (e.type === 'thinking' || (e.type === 'tool' && /^(edit|multiedit|write|apply_patch)$/i.test(e.name))) tests.interrupt();
+      this.crewHeard(a, e);
+    });
     this.turns.set(a.id, turn);
     const r = await turn.done;
+    try {
+      const evidence = await tests.finish();
+      if (evidence) {
+        this.log(a, 'tool', evidence);
+        if (r.ok) r.text += '\n\n' + evidence;
+      }
+    } catch (e) { r.ok = false; r.error = e.message; }
     this.turns.delete(a.id); this.hub.spent(); this.cleanTemp(a);
     a.now = null; a.spent = (a.spent || 0) + (Date.now() - a.startedAt);
     if (r.session) a.session = r.session;

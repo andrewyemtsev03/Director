@@ -15,6 +15,14 @@ Under **Settings → The crew**, Director estimates how many local agents can ru
 
 Every 10 seconds it checks free RAM. It budgets about 2 GiB per additional agent and leaves 2 GiB free, with a minimum of one slot. This is an estimate. A lower limit queues new work and lets active jobs finish. Cloud limits are independent. Turn off **Automatic agent limit** for a fixed per-project limit. Upgrades retain non-default manual limits.
 
+## Agent browser tests
+
+Director allows one managed browser process per local agent, even across multiple Node scripts. A browser closes when the agent starts thinking or editing through a recognized tool, after 60 seconds without automation activity, or at the end of the turn. Director checks for a remaining browser before accepting the report. Previews opened from the app stay under your control.
+
+The Node guard covers recognized browser executables launched directly by Node, including Playwright Chromium. It tracks outgoing automation pipe commands. Long recordings and other transports can signal real progress with `process.emit('director:test-active')`. Separate tabs, native game executables, shell launches, cloud jobs and processes that drop the guard environment are outside this guarantee.
+
+For a speed test, set `process.env.DIRECTOR_BENCHMARK = '1'` before launching a fresh browser. Director checks GPU utilization via NVIDIA's local utility, defers launch above 20% or when unavailable, and adds the pre-launch reading to the agent's report. This is a point-in-time check. Ordinary functional tests can still run while the GPU is busy.
+
 ## Install and start
 
 1. Unzip the folder anywhere, for example `A:\Director`.
@@ -52,6 +60,8 @@ Projects' chats, pictures and tool keys are kept as plain files in `%LOCALAPPDAT
 `node test/cloud.js` tries the cloud against a stand-in for it.
 
 `node test/safety.js` checks that no one's work gets lost, on any system, without the CLIs.
+
+`node test/browser-budget.js` checks duplicate test protection, idle cleanup and benchmark gating. Add `--chrome` to test a real headless browser with Playwright and local Chrome.
 
 `npm run test:ui` checks project setup, live agent activity, the plan, conversation and narrow layouts using a temporary workspace and simulated activity. It requires Playwright and local Chrome. It makes no model calls.
 

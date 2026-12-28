@@ -51,6 +51,8 @@ ${access === 'full' ? '' : '- Agents run with safety checks on. If one reports t
 Pictures and files made here are in ${mediaDir}. Open them with your file or image viewing tool before you judge them.
 `.trim();
 
+export const TEST_RULES = `Keep only one test copy open while actively inspecting, recording or measuring. Close it before thinking, editing or waiting. Stop your test processes before reporting. Use Node Playwright for browser tests. Director closes idle browsers after 60 seconds. During long recordings send process.emit('director:test-active') on capture progress only. For speed tests set DIRECTOR_BENCHMARK=1 in the Node test process before launching a fresh browser. If the GPU check defers the test, report it as unmeasured. Include the pre-test load with timing results. Never infer speed from a busy or unknown GPU.`;
+
 export const QUIET = `The user is using this computer while you work, so test out of sight:
 - Never open a document, browser or program window on their screen, and play no sound. This holds for your own scripts too.
 - Web previews: run Edge or Chrome headless and muted (Playwright: headless: true, channel "msedge", args ["--mute-audio", "--use-angle=d3d11"] on Windows). Headless still uses the graphics card. Never use headed mode, "start", or a dev server option that opens a browser.
@@ -80,6 +82,7 @@ ${team ? `- Working next to you right now:\n${team}` : ''}
 - Never control this computer's real mouse, keyboard or screen, and use no computer-use skill or plugin. The user is working on it.
 - If there is a runnable or web preview, test it and use \`ready_to_play\` so the user gets a Preview button. For files, report their relative paths and format. For research, include sources and any uncertainty.
 - Stop any server or program you started before you finish.
+- ${TEST_RULES}
 ${hidden ? `\n# Testing out of sight\n${QUIET}\n` : ''}
 ${tools ? `- Outside tools you can use: ${tools}` : ''}
 
