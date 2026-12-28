@@ -35,7 +35,6 @@ const test = async (name, f) => { if (only && !name.includes(only)) return; try 
 const BIN = (x) => Buffer.from([0, 1, 2, 0, x]);
 
 await test('a written report goes through independent review and merge without a preview or build', async () => {
-  const { crewProgress } = await import('../web/progress.js');
   const s = await game();
   s.begin('Prepare a visitor guide');
   assert.match(s.s.inbox.at(-1).text, /described their project/);
@@ -47,14 +46,14 @@ await test('a written report goes through independent review and merge without a
   const reviewer = s.recruit({ name: 'Noor', role: 'Editor', brief: 'Check guide.md', inside_agent: 'Lena' });
   assert.equal(read(reviewer.dir, 'guide.md'), '# Visitor guide');
   await s.settle(reviewer, { ok: true, text: 'Checked the heading' });
-  assert.equal(crewProgress(s.view().agents).xp, 10);
+  assert.equal(reviewer.status, 'reported');
   await use(s, 'merge_work', { agent: 'Lena', summary: 'Visitor guide' });
   assert.equal(read(s.path, 'guide.md'), '# Visitor guide');
   assert.ok(!s.view().agents.some((a) => a.playable));
-  assert.equal(crewProgress(s.view().agents).xp, 35);
+  assert.equal(writer.status, 'merged');
   await s.close();
   const restored = new Studio(hub, { id: s.id, path: s.path, name: 'Visitor guide' });
-  assert.equal(crewProgress(restored.view().agents).xp, 35);
+  assert.equal(restored.view().agents.find((a) => a.id === writer.id).status, 'merged');
   await restored.close();
 });
 

@@ -39,10 +39,6 @@ export class Studio {
       agents: [], jobs: [], feed: [], inbox: [], media: [], plan: [], vision: '', usage: { claude: 0, codex: 0 },
     };
     this.s.name = meta.name;
-    // Preserve completed read-only reports across new jobs and dismissals.
-    for (const a of this.s.agents) {
-      if (a.workspace === 'read_only') a.reports ??= (a.jobs || []).filter((j) => j.report).length + Number(a.status === 'reported');
-    }
     this.directorToken = hub.token(this, null);
     this.turns = new Map();   // agent id -> running turn
     this.logs = new Map();
@@ -629,7 +625,6 @@ export class Studio {
     const inside = a.inside && this.s.agents.find((x) => x.id === a.inside);
     if (a.workspace === 'read_only') {
       a.status = 'reported';
-      a.reports = (a.reports || 0) + 1;
       this.news(`${a.name} finished ${inside ? `checking ${inside.name}'s work` : 'looking'}`, { agent: a.id, type: 'done' });
       this.tell(`[studio] ${a.name} (${a.role}) reports${inside ? ` on ${inside.name}'s unmerged work` : ''}:\n\n${r.text}`);
     } else {

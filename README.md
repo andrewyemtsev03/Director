@@ -2,24 +2,12 @@
 
 Describe what you want to one Director. It asks about your goals, assigns work to Claude and ChatGPT agents, reviews the results and puts them together. Use the same workflow for a report, spreadsheet, pitch deck, campaign, website, app, game or another project.
 
-## Play in the Keep
-
-Choose **Explore practice hall** on the start screen to try the 3D controls with a simulated crew. Practice never creates a project or starts an agent. In a project, the **Keep** tab follows the actual crew. Workstations show the latest status from Director. The characters and screen graphics illustrate activity.
-
-- Drag to pan, scroll to zoom, or use the camera buttons. Press Escape to cancel placement or leave full view.
-- Choose **Workstation** or **Archive**, then click a highlighted tile. You can also use the arrow keys and Enter. Select furniture to move, rotate or store it. The Director’s desk stays in place.
-- Select a workstation to pin a crew member there or switch back to automatic seating. **Inspect** opens their activity and report. **Give task** or **Recruit** drafts a message for the Director. Edit and send it when ready. Moving furniture never starts, stops or schedules work. If the hall fills up, everyone is still available under **Crew**.
-- Place workstations on three different sides of an archive to unlock an astral orb. At crew level 2, the entrance gains a crystal gate.
-- The hall layout and orb unlock are saved per project in this browser. Practice has its own layout. The project keeps XP with the agents' records. If WebGL is unavailable, the same management controls work on a floor plan.
-
 ## Follow the crew
 
 1. Choose **New project**, **Open folder** or **From GitHub**. For a new project, enter a name, choose where to save it and describe what you need. Include the audience and output format if you know them.
 2. Answer the Director in the conversation. **Vision** keeps decisions and preferences. **Plan** tracks milestones and tasks.
-3. Open **Crew** to watch the agents. Select one to inspect its current job, activity, report or file changes. A waiting agent shows what it needs. The mission opens the plan and shows how many tasks are complete.
+3. Open **Crew** to watch the agents. Select one to inspect its current job, activity, report or file changes.
 4. Open **Project folder** for files such as documents and datasets. **Media** collects images and other visual or audio work. **Preview** appears for runnable work once the Director or an agent configures it.
-
-Each project has a crew level. The team earns 25 XP for each change merged or committed directly to the project by an agent, and 10 XP for a completed read-only report. Every 100 XP raises the level. Select the level in **Crew** to see the breakdown. Time, retries and raw activity add no points. XP records past contributions even if the agent leaves or a change is later undone. It never affects assignments, costs or approval decisions.
 
 ## Install and start
 
@@ -52,7 +40,6 @@ You can close the window while the crew works. Launch Director again to come bac
 - `server/studio-tools.js` is what they can do in the app.
 - `server/toolbox.js` is the list of ready tools.
 - `web/` is the window. Edit the code and reload. No build step is required.
-- `web/keep.js` handles placement and seating. `web/keep-scene.js` draws the room with Three.js 0.160.1, bundled under its [MIT license](web/vendor/three-LICENSE.txt). `web/hall.js` connects the scene to the project's real agent state.
 
 Projects' chats, pictures and tool keys are kept as plain files in `%LOCALAPPDATA%\Director`, inside your Windows account.
 
@@ -60,7 +47,7 @@ Projects' chats, pictures and tool keys are kept as plain files in `%LOCALAPPDAT
 
 `node test/safety.js` checks that no one's work gets lost, on any system, without the CLIs.
 
-`npm run test:ui` checks project setup, 3D building and seating, agent actions, level progression, the floor plan and narrow layouts using a temporary workspace and simulated activity. It requires Playwright and local Chrome. It makes no model calls.
+`npm run test:ui` checks project setup, live agent activity, the plan, conversation and narrow layouts using a temporary workspace and simulated activity. It requires Playwright and local Chrome. It makes no model calls.
 
 `npm test` runs the whole studio against the real CLIs with stand-in models, so it costs nothing. The studio test needs macOS or Linux.
 

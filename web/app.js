@@ -1,12 +1,11 @@
 import { html, render, useState, useEffect, useRef, useMemo, useLayoutEffect } from '/vendor/preact-htm.js';
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/purify.js';
-import { Hall } from '/hall.js';
-import { REWARDS, crewProgress, mission, station } from '/progress.js';
+import { startBackdrop } from '/backdrop.js';
 
 // ---------------------------------------------------------------- talking to the app
 
-const S = { common: null, project: null, tab: 'hall', agent: null, logs: {}, light: null, dialog: null, toast: null, narrow: 'talk', offline: false, drafts: {}, signin: null };
+const S = { common: null, project: null, tab: 'crew', agent: null, logs: {}, light: null, dialog: null, toast: null, narrow: 'talk', offline: false, drafts: {}, signin: null };
 let draw = () => {};
 const set = (o) => { Object.assign(S, o); draw(); };
 
@@ -52,7 +51,7 @@ function alertUser(f) {
 }
 const askNotify = () => PHONE ? null : (() => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); })();
 
-const openProject = tryIt(async (id) => { set({ project: await api('project/open', { project: id }), agent: null, logs: {}, dialog: null, narrow: 'talk', tab: 'hall' }); try { localStorage.setItem('last', id); } catch {} });
+const openProject = tryIt(async (id) => { set({ project: await api('project/open', { project: id }), agent: null, logs: {}, dialog: null, narrow: 'talk', tab: 'crew' }); try { localStorage.setItem('last', id); } catch {} });
 
 // ---------------------------------------------------------------- small pieces
 
@@ -269,68 +268,15 @@ function Write() {
 
 const pickAgent = tryIt(async (id) => { set({ tab: 'crew', agent: S.agent === id && S.tab === 'crew' && (S.narrow !== 'talk' || matchMedia('(min-width: 901px)').matches) ? null : id, narrow: 'side' }); if (S.agent && !S.logs[id]) { S.logs[id] = { log: [] }; S.logs[id] = await P('agent/log', { agent: id }); draw(); } });
 
-function Headquarters() {
-  const p = S.project;
-  const talk = () => {
-    set({ narrow: 'talk' });
-    requestAnimationFrame(() => document.querySelector('.write textarea')?.focus());
-  };
-  const brief = (a) => {
-    const draft = S.drafts['w' + p.id] ||= { text: '', pics: [] };
-    draft.text += (draft.text ? '\n' : '') + (a ? 'Please assign ' + a.name + ' the following task: ' : 'Please recruit an agent for this task: ');
-    talk();
-  };
-  return html`<${Hall} project=${p} offline=${S.offline} inspect=${pickAgent} talk=${talk} brief=${brief}
-    plan=${() => set({ tab: 'plan', narrow: 'side' })} crew=${() => set({ tab: 'crew', agent: null, narrow: 'side' })} />`;
-}
-
 function Crew() {
-  const p = S.project;
+  const p = S.project; const [, beat] = useState(0);
+  useEffect(() => { const t = setInterval(() => beat((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const g = (...st) => p.agents.filter((a) => st.includes(a.status));
-  const groups = [['On assignment', g('working', 'preparing')], ['Needs attention', g('failed', 'stopped')], ['For the Director to check', g('delivered')], ['Up next', g('queued')], ['Finished', g('merged', 'reported').reverse()]].filter(([, l]) => l.length);
+  const groups = [['Working', g('working', 'preparing')], ['For the Director to check', g('delivered', 'failed', 'stopped')], ['Up next', g('queued')], ['Finished', g('merged', 'reported').reverse()]];
   const a = p.agents.find((x) => x.id === S.agent);
-  return html`<${CrewHeader} p=${p} />
-    ${!groups.length && html`<div class="crew-empty"><h2>${p.agents.length ? 'No agents on duty' : 'Your crew starts here'}</h2>
-      <p>The Director assigns a crew for your brief. Select an agent to see their live steps, assignment, report and changes.</p></div>`}
-    <div class="board">${groups.map(([name, l]) => html`<section key=${name} class=${name === 'Finished' ? 'small' : ''}>
-      <h3>${name} <span>${l.length}</span></h3>
-      <div class="hand">${l.map((x) => html`<div class="slot" key=${x.id}>
-        <${Strip} a=${x} thin=${name === 'Finished'} />
-        ${['delivered', 'merged'].includes(x.status) && x.playable && !PHONE && html`<${PlayIt} a=${x} small />`}
-      </div>`)}</div>
-    </section>`)}</div>
-    ${a ? html`<${Agent} a=${a} key=${a.id} />` : groups.length > 0 && html`<${Wire} />`}`;
-}
-
-function CrewHeader({ p }) {
-  const { xp, level, progress, merges, reports } = crewProgress(p.agents);
-  const target = mission(p.plan);
-  const waiting = p.feed.some((f) => f.kind === 'ask' && f.status === 'open');
-  const status = S.offline ? 'Offline' : p.paused ? 'Paused' : p.director.busy ? p.director.now || 'Thinking'
-    : waiting ? 'Waiting for your answer' : p.director.limitedUntil ? 'Waiting for quota' : 'Standing by';
-  return html`<div class="crew-hub">
-    <div class="control">
-      <div class="overview"><strong>Director</strong><small title=${status}>${status}</small></div>
-      <details class="rewards">
-        <summary aria-label="Crew level and XP rules">
-          <span key=${level} class="rank">LV ${level}</span>
-          <span class="xp-info"><b>${xp} XP</b><span class="xp-track"><i style=${'width:' + progress / REWARDS.level * 100 + '%'}></i></span></span>
-        </summary>
-        <div class="rules">
-          <b>Crew level ${level}</b>
-          <span>${merges} merged changes × ${REWARDS.merge} XP</span>
-          <span>${reports} read-only reports × ${REWARDS.report} XP</span>
-          <strong>${REWARDS.level - progress} XP to level ${level + 1}</strong>
-          <span>${level >= 2 ? 'Crystal gate unlocked' : 'Level 2 unlocks the crystal gate'}</span>
-        </div>
-      </details>
-    </div>
-    <button class="mission" onClick=${() => set({ tab: 'plan', narrow: 'side' })}>
-      <span class="mission-label">${target?.complete ? 'Complete' : 'Mission'}</span>
-      <span class="goal">${target?.title || 'Waiting for the first milestone'}</span>
-      ${target?.total > 0 && html`<span class="tally">${target.done}/${target.total} tasks</span>`}<span aria-hidden="true">→</span>
-    </button>
-  </div>`;
+  if (!p.agents.some((x) => x.status !== 'dismissed')) return html`<div class="none"><h2>Nobody is hired yet</h2><p>The Director brings people in once there is work to do. You'll see each of them here, what they're doing, and what they made.</p></div>`;
+  return html`<div class="board">${groups.filter(([, l]) => l.length).map(([name, l], i) => html`<section class=${name === 'Finished' ? 'small' : ''}><h3>${name} <span>${l.length}</span></h3><div class="hand">${l.map((x) => html`<div class="slot" key=${x.id}><${Strip} a=${x} thin=${name === 'Finished'} />${['delivered', 'merged'].includes(x.status) && x.playable && !PHONE && html`<${PlayIt} a=${x} small />`}</div>`)}</div></section>`)}</div>
+    ${a ? html`<${Agent} a=${a} key=${a.id} />` : html`<${Wire} />`}`;
 }
 
 const brief = (t) => { t = t.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > 200 ? `${t.slice(0, 199)}…` : t; };
@@ -342,22 +288,14 @@ function Wire() {
   return html`<div class="log" style="margin-top:20px">${l.map((x) => { const a = p.agents.find((y) => y.id === x.agent); return a && html`<div class=${`l-${x.type}`} key=${x.ts + x.agent}><time>${clock(x.ts)}</time><span><span class="name" style=${`--c:var(--p${a.color})`}>${a.name}</span> ${brief(x.text)}</span></div>`; })}</div>`;
 }
 
-function WorkTime({ startedAt }) {
-  const [, beat] = useState(0);
-  useEffect(() => { const t = setInterval(() => beat((n) => n + 1), 1000); return () => clearInterval(t); }, []);
-  return html`<span>${span(Math.max(0, Date.now() - startedAt))}</span>`;
-}
-
 function Strip({ a, thin }) {
-  const { mode, label, detail } = station(a, S.project.paused, S.offline);
-  return html`<button class=${'station ' + mode + (thin ? ' thin' : '')} style=${'--c:var(--p' + a.color + ')'}
-      aria-pressed=${S.agent === a.id} onClick=${() => pickAgent(a.id)}>
-    <span class="identity"><strong>${a.name}</strong><em>${a.role}</em></span>
-    <span class="state">${label}</span>
-    ${!thin && html`<span class="doing" key=${detail} title=${detail}>${detail}</span>
-      <span class="foot"><span title=${a.runs || a.model || ''}>${a.where === 'cloud' ? 'Cloud · ' : ''}${modelName(a.runs || a.model) || engineName(a.engine)}</span>
-      ${a.status === 'working' && a.startedAt && mode === 'active' ? html`<${WorkTime} startedAt=${a.startedAt} />` : a.spent ? span(a.spent) : ''}</span>`}
-  </button>`;
+  const c = `--c:var(--p${a.color});--off:${-(a.color * 1.7 % 6).toFixed(1)}s`, on = S.agent === a.id;
+  if (thin) return html`<button class='strip thin' style=${c} aria-pressed=${on} title=${`${a.name}, ${a.role}`} onClick=${() => pickAgent(a.id)}><strong>${a.name}</strong><em>${a.role}</em></button>`;
+  const text = { working: a.now || 'Thinking', preparing: a.now, queued: a.waitingFor || 'Starting', delivered: a.changes?.files.length ? `Done. ${a.changes.files.length} file${a.changes.files.length > 1 ? 's' : ''} changed.` : 'Done.', failed: a.error?.split('\n')[0] || 'Ran into a problem', stopped: 'Stopped' }[a.status];
+  const time = a.status === 'working' ? span(Date.now() - a.startedAt) : a.spent ? span(a.spent) : '';
+  const busy = ['working', 'preparing'].includes(a.status);
+  return html`<button class=${`strip ${busy ? 'run' : ''} ${a.status === 'queued' ? 'later' : ''} ${['failed', 'stopped'].includes(a.status) ? 'bad' : ''}`} style=${c} aria-pressed=${on} onClick=${() => pickAgent(a.id)}>
+    ${busy && html`<i class="orbit" key="orbit" aria-hidden="true"><b></b></i><i class="beam" key="beam" aria-hidden="true"><b></b></i><i class="ping" key=${`ping ${text}`} aria-hidden="true"></i>`}<strong>${a.name}</strong><em>${a.role}</em><span class="doing" key=${text}>${text}</span><span class="foot"><span class="chip" title=${a.runs || a.model || ''}>${a.where === 'cloud' ? 'Cloud' : modelName(a.runs || a.model) || engineName(a.engine)}</span><span>${time}</span></span></button>`;
 }
 
 function Diff({ text }) {
@@ -678,31 +616,24 @@ function Start() {
   const [m, setM] = useState('new'); const [f, setF] = useState({ idea: '', name: '', folder: last, url: '' }); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null);
   const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const browse = tryIt(async () => { const r = await api('pick-folder', { title: m === 'open' ? 'Choose the project folder' : 'Choose where to keep the project' }); if (r.folder) setF({ ...f, folder: r.folder }); });
-  const go = async () => { setBusy(true); setErr(null); askNotify(); try { const p = await api('project/add', { mode: m, folder: f.folder, name: m === 'new' ? f.name : '', url: m === 'clone' ? f.url : '', idea: m === 'clone' ? '' : f.idea }); if (m !== 'open') try { localStorage.setItem('folder', f.folder); } catch {} set({ project: p, dialog: null, agent: null, logs: {}, tab: 'hall', narrow: 'talk' }); try { localStorage.setItem('last', p.id); } catch {} } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const go = async () => { setBusy(true); setErr(null); askNotify(); try { const p = await api('project/add', { mode: m, folder: f.folder, name: m === 'new' ? f.name : '', url: m === 'clone' ? f.url : '', idea: m === 'clone' ? '' : f.idea }); if (m !== 'open') try { localStorage.setItem('folder', f.folder); } catch {} set({ project: p, dialog: null, agent: null, logs: {}, tab: 'crew', narrow: 'talk' }); try { localStorage.setItem('last', p.id); } catch {} } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const ready = ['claude', 'codex'].some((e) => c.engines[e]?.installed && c.engines[e].signedIn !== false && c.settings.use[e]);
   if (PHONE) return html`<main class="start"><div><h1>Your projects</h1>${c.projects.map((x) => html`<button class="btn main" disabled=${x.missing} onClick=${() => openProject(x.id)}>${x.name}</button>`)}${!c.projects.length && html`<p class="sub">Start one on the computer first.</p>`}</div></main>`;
-  return html`<main class="start launch"><div>
-    <div class="launch-bar">
-      <div class="wordmark"><span aria-hidden="true">✦</span> Director</div>
-      <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><b>${c.labels[e].label}</b><${EngineState} e=${e} /></div>`)}</div>
-    </div>
-    <div class="welcome">
-      <h1>Enter the Keep</h1>
-      <p class="sub">Brief your Director and manage a crew of AI agents from your own 3D headquarters.</p>
-    </div>
+  return html`<main class="start"><div>
+    <h1>What are we making?</h1>
+    <p class="sub">Tell the Director. It hires the crew, gives out the work, checks it, and puts your project together.</p>
+    <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><div><b>${c.labels[e].label}</b><div class="hint">${c.engines[e] && !c.engines[e].installed ? 'The CLI isn\'t on this computer' : e === 'codex' ? 'Works on projects and generates images' : 'Directs and works on projects'}</div></div><${EngineState} e=${e} /></div>`)}</div>
     ${Object.values(c.engines).some((e) => !e.installed || e.signedIn === false) && html`<div class="row"><button class="btn small" onClick=${tryIt(() => api('engines/check'))}>Check again</button><span class="hint">You can start with either assistant. ChatGPT also generates images.</span></div>`}
-    <div class="seg modes" role="group" aria-label="Project source">${MODES.map(([k, t]) => html`<button aria-pressed=${m === k} onClick=${() => { setM(k); setErr(null); }}>${t}</button>`)}</div>
-    ${m !== 'clone' && html`<label class="field"><span>${m === 'new' ? 'Project brief' : 'What do you want to do next?'}</span><textarea placeholder=${m === 'new' ? 'A report, a website, a campaign, a game… What do you want to make, and who is it for?' : 'Optional. The Director looks through the project first.'} value=${f.idea} onInput=${up('idea')}></textarea></label>`}
-    <div class=${m === 'new' ? 'location-pair' : 'source-fields'}>
-    ${m === 'new' && html`<label class="field"><span>Project name</span><input type="text" placeholder="Untitled project" value=${f.name} onInput=${up('name')} /></label>`}
+    <div class="seg" role="tablist">${MODES.map(([k, t]) => html`<button aria-pressed=${m === k} onClick=${() => { setM(k); setErr(null); }}>${t}</button>`)}</div>
+    ${m !== 'clone' && html`<label class="field"><span>${m === 'new' ? 'Project brief' : 'What do you want to do next?'}</span><textarea placeholder=${m === 'new' ? 'What do you need, and who is it for? A report, a website, a campaign…' : 'Optional. The Director looks through the project first.'} value=${f.idea} onInput=${up('idea')}></textarea></label>`}
+    ${m === 'new' && html`<label class="field"><span>Project name</span><input type="text" value=${f.name} onInput=${up('name')} /></label>`}
     ${m === 'clone' && html`<label class="field"><span>GitHub address</span><input type="text" placeholder="https://github.com/you/your-project" value=${f.url} onInput=${up('url')} /></label>`}
     <div class="field"><span>${m === 'open' ? 'Project folder' : 'Keep it in'}</span><div class="folder"><input type="text" aria-label="Folder" placeholder=${c.platform === 'win32' ? 'C:\\Projects' : '/home/you/projects'} value=${f.folder} onInput=${up('folder')} /><button class="btn" onClick=${browse}>Browse</button></div>
       ${m === 'open' && html`<span class="hint">If it has no version history yet, Director starts one with git, so every change can be undone.</span>`}</div>
-    </div>
     ${err && html`<p class="wrong">${err}</p>`}
-    <div class="row"><button class="btn main start-action" disabled=${busy || !ready || !f.folder.trim() || (m === 'new' && !f.name.trim()) || (m === 'clone' && !f.url.trim())} onClick=${go}>${busy ? (m === 'clone' ? 'Downloading' : 'Opening') : 'Call the Director'}</button>${S.project && html`<button class="btn" onClick=${() => set({ dialog: null })}>Back to ${S.project.name}</button>`}</div>
+    <div class="row"><button class="btn main" style="font-size:18px;padding:10px 24px" disabled=${busy || !ready || !f.folder.trim() || (m === 'new' && !f.name.trim()) || (m === 'clone' && !f.url.trim())} onClick=${go}>${busy ? (m === 'clone' ? 'Downloading' : 'Opening') : 'Call the Director'}</button>${S.project && html`<button class="btn" onClick=${() => set({ dialog: null })}>Back to ${S.project.name}</button>`}</div>
     ${c.projects.length > 0 && html`<div><h3 style="margin-bottom:6px">Your projects</h3><div class="recent">${c.projects.map((p) => html`<div><button class="go" disabled=${p.missing} onClick=${() => openProject(p.id)}><b>${p.name}</b><small>${p.missing ? 'The folder is gone' : p.path}</small></button><button class="btn small bare" title="Takes it off this list. The files stay." onClick=${tryIt(async () => { await api('project/remove', { project: p.id }); if (S.project?.id === p.id) set({ project: null }); })}>Remove</button></div>`)}</div></div>`}
-  </div><aside class="practice"><${Hall} /></aside></main>`;
+  </div></main>`;
 }
 
 // ---------------------------------------------------------------- frame
@@ -744,7 +675,7 @@ function Light() {
 const OWN = /Electron/.test(navigator.userAgent);
 if (OWN) { const fit = () => document.documentElement.classList.toggle('full', outerWidth >= screen.availWidth && outerHeight >= screen.availHeight); document.documentElement.classList.add('own'); addEventListener('resize', fit); fit(); }
 
-const TABS = [['hall', 'Keep', Headquarters], ['crew', 'Crew', Crew], ['plan', 'Plan', Plan], ['art', 'Media', Art], ['vision', 'Vision', Vision], ['history', 'History', History], ['tools', 'Tools', Tools]];
+const TABS = [['crew', 'Crew', Crew], ['plan', 'Plan', Plan], ['art', 'Media', Art], ['vision', 'Vision', Vision], ['history', 'History', History], ['tools', 'Tools', Tools]];
 function App() {
   const [, tick] = useState(0); draw = () => tick((n) => n + 1);
   const p = S.project;
@@ -757,9 +688,10 @@ function App() {
   document.body.classList.toggle('live', !!live);
   const Pane = TABS.find((t) => t[0] === S.tab)[2];
   return html`${!p || S.dialog === 'start' ? html`<div class="grab"></div><${Start} />` : html`<div class="frame"><${Bar} />
-      <main class=${`room see-${S.narrow} ${S.tab === 'hall' ? 'in-keep' : ''}`}><${Talk} />
+      <main class=${`room see-${S.narrow}`}><${Talk} />
         <section class="side"><nav class="tabs" role="tablist">${TABS.map(([k, t]) => html`<button role="tab" aria-selected=${S.tab === k} onClick=${() => set({ tab: k })}>${t}</button>`)}</nav><div class="pane" role="tabpanel"><${Pane} key=${p.id + S.tab} /></div></section></main></div>`}
-    ${PHONE && p && html`<nav class="thumb" aria-label="Where to">${[['talk', 'Talk'], ['hall', 'Keep'], ['crew', 'Crew'], ['plan', 'Plan'], ['art', 'Media']].map(([k, t]) => { const here = k === 'talk' ? S.narrow === 'talk' : S.narrow === 'side' && S.tab === k; const n = k === 'crew' ? p.agents.filter((a) => a.status === 'working').length : 0; return html`<button aria-current=${here} onClick=${() => set(k === 'talk' ? { narrow: 'talk' } : { narrow: 'side', tab: k })}>${t}${n > 0 && html`<i>${n}</i>`}</button>`; })}</nav>`}
+    ${PHONE && p && html`<nav class="thumb" aria-label="Where to">${[['talk', 'Talk'], ['crew', 'Crew'], ['plan', 'Plan'], ['art', 'Media']].map(([k, t]) => { const here = k === 'talk' ? S.narrow === 'talk' : S.narrow === 'side' && S.tab === k; const n = k === 'crew' ? p.agents.filter((a) => a.status === 'working').length : 0; return html`<button aria-current=${here} onClick=${() => set(k === 'talk' ? { narrow: 'talk' } : { narrow: 'side', tab: k })}>${t}${n > 0 && html`<i>${n}</i>`}</button>`; })}</nav>`}
+    <div class=${`edge ${p?.paused || S.offline ? 'off' : ''}`}></div>
     ${S.dialog === 'settings' && html`<${Settings} />`}${S.dialog === 'cloud' && p && html`<${Cloud} />`}${S.dialog === 'model' && html`<${ModelPicker} />`}${S.dialog === 'phone' && html`<${PhoneSetup} />`}${S.dialog === 'usage' && html`<${Usage} />`}${S.light && html`<${Light} />`}
     ${S.offline && html`<div class="toast">${PHONE ? 'Your computer can\'t be reached. Check that Tailscale is on here and that the computer is running.' : 'Director isn\'t running. Start it again to go on.'}</div>`}${S.signin && !S.offline && html`<div class="toast signin" role="status"><span>Finish signing in to ${S.signin.name} in your browser.</span><button class="btn small" onClick=${() => openLink(S.signin.url)}>Open the page again</button><button class="btn small bare" onClick=${() => api('tools/cancel', { id: S.signin.id })}>Cancel</button></div>`}${S.toast && !S.signin && !S.offline && html`<div class="toast" role="status">${S.toast}</div>`}`;
 }
@@ -773,6 +705,7 @@ if (PHONE) {
   let last = 0; const here = () => { if (Date.now() - last > 45000) { last = Date.now(); api('here').catch(() => {}); } };
   for (const k of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(k, here, { passive: true });
 }
+if (!PHONE) startBackdrop();
 render(html`<${App} />`, document.getElementById('app'));
 listen();
 api('state').then((c) => { S.common = c; let id; try { id = localStorage.getItem('last'); } catch {} const asked = new URLSearchParams(location.search).get('game'); if (asked) { id = asked; history.replaceState(null, '', '/'); } if (PHONE && !id && c.projects.length === 1) id = c.projects[0].id; if (id && c.projects.some((x) => x.id === id && !x.missing)) openProject(id); else draw(); }).catch(() => {});
