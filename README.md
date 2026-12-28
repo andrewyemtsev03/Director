@@ -2,71 +2,77 @@
 
 Describe what you want to one Director. It asks about your goals, assigns work to Claude and ChatGPT agents, reviews the results and puts them together. Use the same workflow for a report, spreadsheet, pitch deck, campaign, website, app, game or another project.
 
+## Install and start
+
+You need Node.js 22 or newer, Git, and at least one signed-in command-line assistant, Claude Code (`claude`) or OpenAI Codex (`codex`, shown as ChatGPT).
+
+- **Windows** — Clone or unzip Director, then double-click **Start Director.bat**. If Node.js is missing, the launcher offers to install it with winget.
+- **macOS and Linux** — From the Director folder, run `sh start.sh`.
+- **All platforms** — You can also use `npm start`. The app needs no build step. If an assistant shows **Sign in**, select it and follow the prompts.
+
+Closing the window leaves active work running. Launch Director again to reconnect. To stop the local app, choose **Quit Director** from the project menu. The server normally exits after 10 minutes without connected clients or pending work. Phone access keeps it running.
+
 ## Follow the crew
 
-1. Choose **New project**, **Open folder** or **From GitHub**. For a new project, enter a name, choose where to save it and describe what you need. Include the audience and output format if you know them.
-2. Answer the Director in the conversation. **Vision** keeps decisions and preferences. **Plan** tracks milestones and tasks.
-3. Open **Crew** to watch the agents. Select one to inspect its current job, activity, report or file changes.
-4. Open **Project folder** for files such as documents and datasets. **Media** collects images and other visual or audio work. **Preview** appears for runnable work once the Director or an agent configures it.
+1. Choose **New project**, **Open folder** or **From GitHub**. For an existing Git repository, open its root on a branch. If the folder has no Git history, Director initializes Git as needed and makes a first commit.
+2. Describe the result you want and select **Call the Director**. Answer follow-up questions in the conversation. **Vision** records decisions and preferences. **Plan** tracks milestones and tasks.
+3. Open **Crew** to watch the agents. Select one to inspect its assignment, activity, report or changes.
+4. Open **Project folder** for documents and datasets. **Media** collects images, audio and other media. **Preview** appears for runnable work once configured. Reports and documents need no preview.
+5. Use **History** to review or undo commits.
+
+## How changes reach your project
+
+By default, agents edit separate Git worktrees in a sibling folder named after your project, such as `MyProject.crew`. Read-only agents return reports. Some integrations work directly in the project folder. The Director reviews work before merging from a separate copy. Under **Settings → Checks the project**, you can configure a command to test combined changes and isolate failures.
+
+**GitHub sync** is enabled by default for projects with a remote. Director attempts to push project commits automatically. You can turn off **Send every change to GitHub** or connect a repository in Settings. Local projects can stay entirely in local Git.
+
+**Cloud agents** are optional. Configure Claude cloud access per GitHub project in Settings. Work travels on `crew/` branches. Director handles previews, merges and pre-merge checks locally. Pausing or quitting Director can leave a cloud job running. Director collects its result when it reconnects.
 
 ## Local agent limits
 
-Under **Settings → The crew**, Director estimates how many local agents can run across all projects. It checks RAM, CPU threads and dedicated GPU memory at startup. GPU detection uses the Windows graphics registry or NVIDIA's management utility. If neither provides a reading, Director uses RAM and CPU alone.
+**Settings → The crew → Automatic agent limit** is on by default. An upgrade keeps a previously customized limit if it differed from the old default of six. Automatic mode shares one limit across open projects. Turning it off lets you choose a fixed limit of 1–24 local agents per project. Cloud agents have a separate limit.
 
-Every 10 seconds it checks free RAM. It budgets about 2 GiB per additional agent and leaves 2 GiB free, with a minimum of one slot. This is an estimate. A lower limit queues new work and lets active jobs finish. Cloud limits are independent. Turn off **Automatic agent limit** for a fixed per-project limit. Upgrades retain non-default manual limits.
+At startup Director reads RAM, CPU threads and, when available, dedicated GPU memory from the Windows graphics registry or `nvidia-smi`. It uses the largest detected GPU memory value. Without a reading it uses RAM and CPU alone.
+
+Director checks free RAM every 10 seconds. The estimate budgets 2 GiB per additional agent and aims to keep 2 GiB free, with at least one slot and at most 24. Actual memory use varies. A lower limit queues new work and lets active jobs finish.
 
 ## Agent browser tests
 
-Director allows one managed browser process per local agent, even across multiple Node scripts. A browser closes when the agent starts thinking or editing through a recognized tool, after 60 seconds without automation activity, or at the end of the turn. Director checks for a remaining browser before accepting the report. Previews opened from the app stay under your control.
+Director's Node guard limits each local agent to one managed test browser at a time across scripts. It requests shutdown when the agent signals thinking, uses a recognized editing tool, goes 60 seconds without tracked browser activity or ends its turn. A remaining browser lock blocks a successful report. Previews you open from the app stay under your control.
 
-The Node guard covers recognized browser executables launched directly by Node, including Playwright Chromium. It tracks outgoing automation pipe commands. Long recordings and other transports can signal real progress with `process.emit('director:test-active')`. Separate tabs, native game executables, shell launches, cloud jobs and processes that drop the guard environment are outside this guarantee.
+The guard covers recognized browser executables launched directly and asynchronously by Node, including Playwright Chromium. It tracks outgoing automation pipe commands. Long recordings and other transports can signal progress with `process.emit('director:test-active')`. The limit does not count tabs or cover native games, shell launches, cloud jobs or processes that drop the guard environment.
 
-For a speed test, set `process.env.DIRECTOR_BENCHMARK = '1'` before launching a fresh browser. Director checks GPU utilization via NVIDIA's local utility, defers launch above 20% or when unavailable, and adds the pre-launch reading to the agent's report. This is a point-in-time check. Ordinary functional tests can still run while the GPU is busy.
+For speed tests, set `process.env.DIRECTOR_BENCHMARK = '1'` in the Node test script before launching a fresh browser. Director rejects that launch if `nvidia-smi` reports GPU load above 20% or cannot provide a reading. Retry later. Director records the pre-launch reading with the report. This check covers only the moment before launch. Ordinary tests can run while the GPU is busy.
 
-## Install and start
+## Settings and data
 
-1. Unzip the folder anywhere, for example `A:\Director`.
-2. Double-click **Start Director.bat**. Windows may warn you because the file was downloaded: choose More info, then Run anyway.
-3. If a CLI shows **Sign in**, click it and finish in the terminal window that opens.
+- **Accounts and usage** — Director uses CLI subscriptions by default. You can enable API key billing in Settings. When available, the usage meters show remaining limits. Select them for reset times and cost estimates based on local CLI records and `server/prices.js`.
+- **Visual feedback** — Install Director’s optional Electron window in Settings to use the screenshot shortcut. Press F6 during a preview, mark the problem and add a note. Change or disable the shortcut in Settings.
+- **Phone access** — Pair through Tailscale under **Settings → On your phone**. You can send messages, answer questions and monitor work. Settings, tool installation and launching previews require the computer.
+- **Tools** — Connect browser testing, creative tools and other MCP servers in **Tools**. Image generation requires the ChatGPT CLI.
+- **Access** — The default screened mode uses CLI safeguards. Full access allows agents to run commands and change files outside their work folders.
 
-You need Node.js 22 or newer (the start file offers to install it), [Git](https://git-scm.com), and at least one of the Claude CLI and the ChatGPT CLI (codex). On macOS or Linux run `./start.sh`.
+Director stores local state, including conversations, media and tool credentials, in plain files. Keep this directory private. Set `DIRECTOR_DATA` to override its location.
 
-You can close the window while the crew works. Launch Director again to come back. To stop the local app, choose Quit Director in the menu under the project name. If the window is closed and nobody is working, Director closes itself after 10 minutes.
+| Platform | Default data folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Director` |
+| macOS | `~/Library/Application Support/Director` |
+| Linux | `$XDG_DATA_HOME/director` or `~/.local/share/director` |
 
-## Good to know
+## Development and tests
 
-- **Accounts** — Agents use the subscriptions your CLIs are signed into by default. When one reaches its limit, the affected agents wait and resume automatically.
-- **Review and history** — By default, each agent works in a separate copy in a neighboring `.crew` folder. The Director reviews changes before merging. If you have an automated check, configure **Checks the project** in Settings. Director can test several changes together and isolate failures. Read-only agents report without editing. Some editor integrations work directly in the main folder. Open **History** to review or undo commits.
-- **GitHub:** projects that already have a GitHub address are updated after every change. Turn this off, or connect a new repository, in Settings.
-- **Cloud agents** — Set up Claude agents under Settings for each GitHub project. Work travels on branches starting with `crew/`. Previews, merges, checks before merging, images, outside tools and ChatGPT agents stay on this computer. Pausing or closing Director does not cancel a job already running in the cloud. Director collects the result when it reconnects.
-- **The window:** Director opens in Edge or Chrome without an address bar. Settings, at the bottom, can get its own window instead (Electron, kept in Director's data folder), which has no browser bar on top.
-- **On your phone:** Settings, On your phone. Your phone reaches this computer through Tailscale, a private network between your own devices; nothing is on the public internet. A phone is paired once with a code, can talk, answer and look, and gets a notification when the Director needs you. It can't change settings, add tools or start programs. The computer stays awake while this is on.
-- **Previews** — Open a preview from an agent’s card to try a version before it is merged. The Director can also share a preview card in the conversation. A preview uses a static web folder or a command. Documents and report-only work need neither.
-- **Visual feedback** — With Director’s own window open, press F6 while looking at a preview, mark the problem and write a short note. Director receives the screenshot, a close-up and the preview context. Change or disable the shortcut in Settings. For games, use windowed or borderless mode if exclusive fullscreen gives a black screenshot.
-- **Temp files:** everyone on the crew has a temp folder of their own, in Director's data folder. Profiles left by test browsers go after each turn, everything else once someone leaves or has been done for a day. Director never deletes anything in your own temp folder.
-- **Pictures** come from the ChatGPT CLI's own image tool.
-- **Tools** (browser testing, Chrome DevTools, Blender, Unreal, Unity, Godot and others) are in the Tools tab. Ones you already set up for Claude or ChatGPT are found by themselves. Tools without a key, such as Tripo Studio, open your browser to sign in; Director keeps that login, renews it, and never shows it to the agents.
-- **Safety:** by default agents stay in their folder and the CLIs screen risky commands. Full access is in Settings.
+The browser UI lives in `web/`. Reload after editing it. Restart the server for changes under `server/`. Agent instructions live in `server/prompts.js`, available actions in `server/studio-tools.js`, and local capacity estimates in `server/capacity.js`.
 
-## Changing how it works
+| Command | Coverage |
+| --- | --- |
+| `node test/units.js` | Capacity estimates, parsing and project instructions |
+| `node test/limits.js` | Shared agent slots and subscription limits |
+| `node test/safety.js` | Review, merging, undo and recovery |
+| `node test/cloud.js` | Cloud workflow using a local stand-in |
+| `node test/browser-budget.js` | Browser ownership, idle cleanup and GPU checks with simulated readings |
+| `node test/browser-budget.js --chrome` | Additional live headless Chrome checks |
+| `npm run test:ui` | Project setup, automatic limits, crew, conversation and narrow layouts with simulated agents |
+| `npm test` | Main test sequence, including the macOS/Linux end-to-end test with real CLIs and stand-in models |
 
-- `server/prompts.js` is what the Director and the crew are told, in plain words.
-- `server/studio-tools.js` is what they can do in the app.
-- `server/toolbox.js` is the list of ready tools.
-- `web/` is the window. Edit the code and reload. No build step is required.
-
-Projects' chats, pictures and tool keys are kept as plain files in `%LOCALAPPDATA%\Director`, inside your Windows account.
-
-`node test/cloud.js` tries the cloud against a stand-in for it.
-
-`node test/safety.js` checks that no one's work gets lost, on any system, without the CLIs.
-
-`node test/browser-budget.js` checks duplicate test protection, idle cleanup and benchmark gating. Add `--chrome` to test a real headless browser with Playwright and local Chrome.
-
-`npm run test:ui` checks project setup, live agent activity, the plan, conversation and narrow layouts using a temporary workspace and simulated activity. It requires Playwright and local Chrome. It makes no model calls.
-
-`npm test` runs the whole studio against the real CLIs with stand-in models, so it costs nothing. The studio test needs macOS or Linux.
-
-## Usage
-
-The two meters at the top show how much is left on your Claude and ChatGPT plans, always the tightest general limit of each. Click them for every limit, when it fills up again, and what the work would have cost at API prices and in ChatGPT credits. The counts come from the records the two CLIs keep on this computer. Prices are in `server/prices.js`, with the date they were checked.
+Run the browser budget and UI tests separately from `npm test`. The Chrome and UI checks require local Chrome and Playwright available to Node.
