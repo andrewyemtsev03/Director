@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Point at it</title>
+<style>
+@font-face { font-family: Geist; src: url(/fonts/geist-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Geist; src: url(/fonts/geist-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #f6f1ff; font: 500 16px/1.4 Geist, 'Segoe UI', sans-serif; user-select: none; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+form { position: fixed; left: 50%; bottom: 34px; width: min(760px, calc(100vw - 40px)); transform: translateX(-50%); display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: #0d0619f2; border: 1px solid #a45cff; box-shadow: 0 18px 60px #000c; transition: opacity .12s; }
+form.up { bottom: auto; top: 34px; } form.away { opacity: .12; pointer-events: none; }
+.row { display: flex; gap: 10px; align-items: center; } .low { font-size: 14px; color: #c9bcdf; } .low span { flex: 1; min-width: 0; }
+textarea { flex: 1; resize: none; height: 46px; max-height: 150px; padding: 11px 14px; border-radius: 10px; border: 1px solid #ffffff3d; background: #ffffff14; color: #fff; font: inherit; user-select: text; } textarea::placeholder { color: #bbaed2; } textarea:focus { outline: 2px solid #b574ff; outline-offset: 0; }
+button, select { font: inherit; color: #fff; border: 1px solid #ffffff3d; background: #ffffff14; border-radius: 9px; padding: 6px 12px; cursor: pointer; } button.send { background: #7a2bff; border-color: #9f5fff; height: 46px; padding: 0 22px; font-weight: 650; border-radius: 10px; } button:disabled { opacity: .5; cursor: default; }
+select { max-width: 260px; } option { background: #160b29; } button:focus-visible, select:focus-visible { outline: 2px solid #fff; } b { color: #fff; font-weight: 650; }
+.wrong { margin: 0; color: #ffb3a8; } .sent { position: fixed; inset: 0; display: grid; place-items: center; background: #0009; font-size: 30px; font-weight: 650; } [hidden] { display: none !important; }
+</style></head>
+<body>
+<canvas></canvas>
+<form>
+  <div class="row"><textarea rows="1" aria-label="What's wrong here" placeholder="What's wrong here?"></textarea><button class="send">Send</button></div>
+  <div class="row low"><span id="hint">Draw around it. Enter sends, Esc closes.</span><label id="which"></label><button type="button" id="undo" hidden>Undo</button><button type="button" id="move">Move up</button></div>
+  <p class="wrong" role="alert" hidden></p>
+</form>
+<div class="sent" role="status" hidden>Sent to the Director</div>
+<script type="module" src="/point.js"></script>
+</body></html>
