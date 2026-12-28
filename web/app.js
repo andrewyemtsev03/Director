@@ -625,7 +625,7 @@ function Start() {
   const ready = ['claude', 'codex'].some((e) => c.engines[e]?.installed && c.engines[e].signedIn !== false && c.settings.use[e]);
   if (PHONE) return html`<main class="start"><div><h1>Your projects</h1>${c.projects.map((x) => html`<button class="btn main" disabled=${x.missing} onClick=${() => openProject(x.id)}>${x.name}</button>`)}${!c.projects.length && html`<p class="sub">Start one on the computer first.</p>`}</div></main>`;
   return html`<main class="start"><div>
-    <div class="identity"><img src="/director.png" alt="" width="72" height="72" /><span>Director <strong>AI</strong></span></div>
+    <div class="identity"><img src="/director.svg" alt="" width="72" height="72" /><span>Director <strong>AI</strong></span></div>
     <h1>What are we making?</h1>
     <p class="sub">Tell the Director. It hires the crew, gives out the work, checks it, and puts your project together.</p>
     <div class="clis">${['claude', 'codex'].map((e) => html`<div class="cli"><div><b>${c.labels[e].label}</b><div class="hint">${c.engines[e] && !c.engines[e].installed ? 'The CLI isn\'t on this computer' : e === 'codex' ? 'Works on projects and generates images' : 'Directs and works on projects'}</div></div><${EngineState} e=${e} /></div>`)}</div>
@@ -653,7 +653,7 @@ function Bar() {
   useEffect(() => { if (!open) return; const k = () => setOpen(false); addEventListener('click', k); return () => removeEventListener('click', k); }, [open]);
   const run = p.preview.main?.status === 'running' && p.preview.main.program !== false;
   return html`<header class="bar">
-    <div class="pick"><button aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); setOpen(!open); }}><img class="app-mark" src="/director.png" alt="" width="36" height="36" /><span>${p.name}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <div class="pick"><button aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); setOpen(!open); }}><img class="app-mark" src="/director.svg" alt="" width="36" height="36" /><span>${p.name}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       ${open && html`<div class="menu">${c.projects.map((x) => html`<button onClick=${() => openProject(x.id)}><span>${x.name}</span><small>${x.waiting ? 'Needs you' : x.working ? `${x.working} working` : ''}</small></button>`)}<hr />${PHONE ? html`<button onClick=${() => set({ tab: 'vision', narrow: 'side' })}>Vision</button><button onClick=${() => set({ tab: 'history', narrow: 'side' })}>History</button><button onClick=${() => set({ dialog: 'usage' })}>What's left of your plans</button>` : html`<button onClick=${() => set({ dialog: 'start' })}>Start or open another project</button>${c.phone && html`<button onClick=${() => set({ dialog: 'phone' })}>Use it on your phone</button>`}<button onClick=${quit}>Quit Director AI</button>`}</div>`}</div>
     <span class="where">${p.remote ? (p.pushed && !p.pushed.ok ? 'GitHub is behind' : p.autoPush ? 'Every change goes to GitHub' : 'GitHub sending is off') : 'Only on this computer'}</span>
     ${!PHONE && html`<div class="seg only-narrow">${[['talk', 'Talk'], ['side', 'Studio']].map(([k, t]) => html`<button aria-pressed=${S.narrow === k} onClick=${() => set({ narrow: k })}>${t}</button>`)}</div>
