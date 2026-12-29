@@ -1,4 +1,8 @@
-# Director
+# Director AI
+
+[Download Director AI for Windows](https://github.com/andrewyemtsev03/Director/releases/latest/download/Director-AI-Windows.zip)
+
+Extract the ZIP and double-click **Start Director.bat**. To use the desktop window with the draggable title bar, open **Settings** and choose **Get it** under **Director's own window**.
 
 Describe what you want to one Director. It asks about your goals, assigns work to Claude and ChatGPT agents, reviews the results and puts them together. Use the same workflow for a report, spreadsheet, pitch deck, campaign, website, app, game or another project.
 

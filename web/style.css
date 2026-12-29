@@ -522,8 +522,20 @@ input::placeholder, textarea::placeholder, .paper input::placeholder, .paper tex
 
 /* ---- in Director's own window: one frame, and the top of the page moves the window */
 .own .edge { inset: 0; border-radius: 8px; } .own.full .edge { border-radius: 0; }
-.own .frame { padding-top: 1px; } .own .bar { -webkit-app-region: drag; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 2px); }
-.grab { display: none; } .own .grab { display: block; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
+/* Leave the full strip above the project controls available for dragging. */
+.own { --drag-height: max(64px, env(titlebar-area-height, 40px)); }
+.own .frame { padding: 0 clamp(16px, 4vw, 56px) clamp(12px, 5vh, 56px); -webkit-app-region: drag; }
+.own .room { -webkit-app-region: no-drag; }
+.own .boss, .own .tabs { -webkit-app-region: drag; }
+.own .bar { min-height: 124px; padding: var(--drag-height) 0 16px; -webkit-app-region: drag; flex-wrap: wrap; }
+.own .pick { min-width: min(160px, 100%); }
+.own .start { padding-top: var(--drag-height); }
+/* Everything visible stands 56px from the edge: the halves reach a little further out, so that light around cards isn't cut off. */
+@media (min-width: 901px) {
+  .own .talk { margin: 0 0 -4px -8px; } .own .boss, .own .feed, .own .now, .own .write { padding-left: 8px; } .own .waiting, .own .halt { margin-left: 8px; } .own .write { padding-bottom: 4px; }
+  .own .side { margin-right: -12px; } .own .pane { padding-right: 12px; } .own .tabs { margin: 0 12px 0 24px; padding-left: 0; padding-right: 0; }
+}
+.grab { display: none; } .own .grab { display: block; position: fixed; inset: 0 0 auto; height: var(--drag-height); -webkit-app-region: drag; }
 .own button, .own input, .own textarea, .own select, .own a, .own .menu, .own .over, .own .light, .own .toast { -webkit-app-region: no-drag; }
 
 /* ---- setting up a phone, on the computer */
@@ -559,11 +571,7 @@ input::placeholder, textarea::placeholder, .paper input::placeholder, .paper tex
 .pick > button { max-width: calc(100% + 6px); }
 .pick > button > span { overflow: hidden; text-overflow: ellipsis; }
 .pick > button > svg { flex: none; }
-.own .bar:has(.window-mark) {
-  --title-height: max(40px, env(titlebar-area-height, 40px));
-  padding-top: calc(var(--title-height) + 4px);
-}
 .window-mark {
-  position: fixed; left: 12px; top: 0; height: var(--title-height);
+  position: fixed; left: 16px; top: 0; height: var(--drag-height);
   object-fit: contain; pointer-events: none; user-select: none;
 }
