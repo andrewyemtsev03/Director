@@ -46,7 +46,7 @@ public static class DirectorTaskbar {
   public static void Name(IntPtr window, string command, string icon) {
     Guid kind = typeof(IStore).GUID; IStore store;
     int r = SHGetPropertyStoreForWindow(window, ref kind, out store); if (r < 0) Marshal.ThrowExceptionForHR(r);
-    try { Set(store, 2, command); Set(store, 3, icon); Set(store, 4, "Director"); Set(store, 5, "Director.App"); } // the name last: that is when the taskbar looks
+    try { Set(store, 2, command); Set(store, 3, icon); Set(store, 4, "Director AI"); Set(store, 5, "Director.App"); } // the name last: that is when the taskbar looks
     finally { Marshal.ReleaseComObject(store); }
   }
 }

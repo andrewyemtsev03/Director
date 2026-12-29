@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync, execFile } from 'node:child_process';
+import windowsIcon from './windows-icon.cjs';
 
 export const isWin = process.platform === 'win32';
 export const isMac = process.platform === 'darwin';
@@ -188,7 +189,7 @@ let naming = null;
 export function nameWindow(root) {
   if (!isWin || process.env.DIRECTOR_NO_BROWSER) return null;
   return naming ||= run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'server', 'taskbar.ps1')], { timeout: 45000,
-    env: childEnv({ DIRECTOR_PROFILE: path.join(dataDir(), 'window'), DIRECTOR_ICON: path.join(root, 'web', 'director.ico'), DIRECTOR_START: path.join(root, 'Start Director.bat') }) })
+    env: childEnv({ DIRECTOR_PROFILE: path.join(dataDir(), 'window'), DIRECTOR_ICON: windowsIcon(dataDir()), DIRECTOR_START: path.join(root, 'Start Director.bat') }) })
     .then((r) => { if (r.code !== 0) console.error('taskbar icon', r.err.slice(0, 600)); return r; }).finally(() => { naming = null; });
 }
 

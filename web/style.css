@@ -554,9 +554,16 @@ input::placeholder, textarea::placeholder, .paper input::placeholder, .paper tex
 /* Director AI */
 .identity { display: flex; align-items: center; gap: 10px; font: 700 28px/1 var(--strip); font-stretch: 118%; }
 .identity strong { color: var(--live); }
-.identity img, .app-mark { object-fit: contain; flex: none; }
+.identity img { object-fit: contain; flex: none; }
 .pick { min-width: 0; }
 .pick > button { max-width: calc(100% + 6px); }
 .pick > button > span { overflow: hidden; text-overflow: ellipsis; }
 .pick > button > svg { flex: none; }
-.phone .app-mark { width: 30px; height: 30px; }
+.own .bar:has(.window-mark) {
+  --title-height: max(40px, env(titlebar-area-height, 40px));
+  padding-top: calc(var(--title-height) + 4px);
+}
+.window-mark {
+  position: fixed; left: 12px; top: 0; height: var(--title-height);
+  object-fit: contain; pointer-events: none; user-select: none;
+}

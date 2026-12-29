@@ -22,11 +22,12 @@ else {
 
   const open = () => {
     const { max, ...size } = place();
+    const icon = process.platform === 'win32' ? require('./windows-icon.cjs')(data) : path.join(root, 'web', 'director.png');
     win = new BrowserWindow({
-      ...size, minWidth: 560, minHeight: 480, show: false, title: 'Director AI', backgroundColor: '#0b0518', webPreferences: { preload: path.join(__dirname, 'window-preload.cjs') }, icon: path.join(root, 'web', process.platform === 'win32' ? 'director.ico' : 'director.png'),
+      ...size, minWidth: 560, minHeight: 480, show: false, title: 'Director AI', backgroundColor: '#0b0518', webPreferences: { preload: path.join(__dirname, 'window-preload.cjs') }, icon,
       titleBarStyle: 'hidden', ...(mac ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#e4daf3', height: 53 } }),
     });
-    if (process.platform === 'win32') win.setAppDetails({ appId: 'Director.App', appIconPath: path.join(root, 'web', 'director.ico'), appIconIndex: 0, relaunchCommand: `"${process.env.ComSpec}" /c ""${path.join(root, 'Start Director.bat')}""`, relaunchDisplayName: 'Director AI' });
+    if (process.platform === 'win32') win.setAppDetails({ appId: 'Director.App', appIconPath: icon, appIconIndex: 0, relaunchCommand: `"${process.env.ComSpec}" /c ""${path.join(root, 'Start Director.bat')}""`, relaunchDisplayName: 'Director AI' });
     if (max) win.maximize();
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => sheet?.close());
